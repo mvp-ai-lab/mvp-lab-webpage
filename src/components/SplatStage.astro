@@ -1,0 +1,178 @@
+---
+// A full-bleed dark stage running the live splat viewer, with the poster as fallback.
+// Overlay content (hero text) goes in the default slot.
+import { scenes as allScenes, sceneById } from '../data/scenes.js';
+interface Props {
+  scenes?: string[];        // ids; the first one opens
+  picker?: boolean;         // show the scene picker
+  height?: string;          // CSS height
+  id?: string;
+  label?: string;           // caption prefix
+  eager?: boolean;          // start loading at once (above-the-fold hero) instead of when scrolled near
+}
+const { scenes: ids = [allScenes[0].id], picker = false, height = '100svh', id = 'stage', label = 'Live 3D Gaussian splatting', eager = false } = Astro.props;
+const list = ids.map((i) => sceneById[i]).filter(Boolean);
+const first = list[0];
+---
+<section class="stage on-stage" id={id} style={`--h:${height}`} data-splat-stage data-eager={eager ? 'true' : undefined} data-scenes={JSON.stringify(list)}>
+  {eager && <link rel="preload" href={first.url} as="fetch" crossorigin="anonymous" />}
+  {eager && <link rel="preload" href={first.pathUrl} as="fetch" crossorigin="anonymous" />}
+  <div class="viewport" data-viewport>
+    <img class="poster" src={first.poster} alt={`${first.place}, ${first.city}`} data-poster fetchpriority="high" />
+  </div>
+  <div class="veil" aria-hidden="true"></div>
+  <div class="overlay"><slot /></div>
+
+  <div class="hud wrap">
+    <p class="caption mono" data-caption aria-live="polite">
+      <span class="live" aria-hidden="true"></span>
+      <span>{label}</span><span class="sep">·</span>
+      <span data-caption-scene>{first.place}, {first.city}</span>
+      <span class="status" data-status></span>
+    </p>
+    <div class="controls">
+      {picker && list.length > 1 && (
+        <div class="picker" role="group" aria-label="Choose a captured world">
+          {list.map((s, i) => (
+            <button type="button" class="pick" data-pick={s.id} aria-pressed={i === 0 ? 'true' : 'false'} title={`${s.place}, ${s.city}`}>
+              <img src={s.poster} alt="" loading="lazy" />
+              <span class="visually-hidden">{s.place}, {s.city}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div class="modes" role="group" aria-label="Camera">
+        <button type="button" data-mode="tour" aria-pressed="true">Tour</button>
+        <button type="button" data-mode="explore" aria-pressed="false">Explore</button>
+      </div>
+    </div>
+  </div>
+  <p class="hint mono" data-hint>Drag to orbit · scroll or pinch to zoom · right-drag to pan</p>
+</section>
+
+<script>
+  const webglAvailable = () => {
+    try { return Boolean(document.createElement('canvas').getContext('webgl2')); } catch { return false; }
+  };
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-splat-stage]')) {
+    const scenes = JSON.parse(root.dataset.scenes || '[]');
+    const viewport = root.querySelector<HTMLElement>('[data-viewport]')!;
+    const poster = root.querySelector<HTMLImageElement>('[data-poster]')!;
+    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    const captionScene = root.querySelector<HTMLElement>('[data-caption-scene]')!;
+    const saveData = (navigator as any).connection?.saveData;
+    if (!webglAvailable() || saveData) {
+      root.dataset.static = 'true';
+      continue;
+    }
+    let stage: any = null;
+    let starting: Promise<any> | null = null;
+    const paths = new Map();
+
+    const getPath = async (s: any) => {
+      if (!paths.has(s.id)) paths.set(s.id, fetch(s.pathUrl).then((r) => r.json()));
+      return paths.get(s.id);
+    };
+
+    const open = async (s: any) => {
+      root.dataset.loading = 'true';
+      status.textContent = '· loading';
+      captionScene.textContent = `${s.place}, ${s.city}`;
+      poster.src = s.poster;
+      poster.alt = `${s.place}, ${s.city}`;
+      root.classList.remove('ready');
+      try {
+        const pathP = getPath(s);   // in parallel with the engine
+        const { SplatStage } = await import('../scripts/splat-stage.js');
+        if (!stage) {
+          starting ??= new SplatStage(viewport).init();
+          stage = await starting;
+          stage.addEventListener('ready', () => {
+            root.dataset.readyAt = String(Math.round(performance.now()));
+            root.classList.add('ready');
+            delete root.dataset.loading;
+            status.textContent = '';
+          });
+          stage.addEventListener('mode', (e: any) => {
+            root.dataset.mode = e.detail.mode;
+            root.querySelectorAll<HTMLButtonElement>('button[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === e.detail.mode)));
+            stage.setExploreTouch(e.detail.mode === 'explore');
+          });
+        }
+        const path = await pathP;
+        await stage.load({ ...s, ...path, step: 0.2 });
+      } catch (err) {
+        console.warn('splat viewer:', err);
+        root.dataset.static = 'true';
+        status.textContent = '';
+      }
+    };
+
+    if (root.dataset.eager) { open(scenes[0]); continue; }
+    // start when the stage first comes near the viewport
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      open(scenes[0]);
+    }, { rootMargin: '200px' });
+    io.observe(root);
+
+    root.querySelectorAll<HTMLButtonElement>('button[data-mode]').forEach((b) => b.addEventListener('click', () => stage?.setMode(b.dataset.mode)));
+    root.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+      const s = scenes.find((x: any) => x.id === b.dataset.pick);
+      if (!s) return;
+      root.querySelectorAll('[data-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      open(s);
+    }));
+  }
+</script>
+
+<style>
+  .stage { position: relative; height: var(--h); min-height: 560px; overflow: hidden; isolation: isolate; }
+  .viewport { position: absolute; inset: 0; z-index: 0; cursor: grab; }
+  .viewport:active { cursor: grabbing; }
+  .viewport :global(.splat-canvas) { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .6s ease; }
+  .stage.ready .viewport :global(.splat-canvas) { opacity: 1; }
+  .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .9s ease; }
+  .stage.ready .poster { opacity: 0; }
+  .stage[data-static] .poster { animation: drift 40s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: scale(1.04) translateX(-1%); } to { transform: scale(1.1) translateX(1%); } }
+  @media (prefers-reduced-motion: reduce) { .stage[data-static] .poster { animation: none; } }
+
+  .veil { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background:
+      linear-gradient(180deg, rgba(7,8,11,.55) 0%, rgba(7,8,11,0) 22%),
+      linear-gradient(0deg, rgba(7,8,11,.78) 0%, rgba(7,8,11,.2) 34%, rgba(7,8,11,0) 55%),
+      radial-gradient(120% 80% at 0% 100%, rgba(7,8,11,.5), transparent 60%);
+    transition: opacity .5s; }
+  @media (max-width: 640px) {
+    .veil { background: linear-gradient(180deg, rgba(7,8,11,.5) 0%, rgba(7,8,11,0) 18%), linear-gradient(0deg, rgba(7,8,11,.9) 0%, rgba(7,8,11,.55) 45%, rgba(7,8,11,0) 70%); }
+  }
+  .stage[data-mode='explore'] .veil { opacity: .35; }
+  .overlay { position: absolute; inset: 0; z-index: 2; pointer-events: none; transition: opacity .5s; }
+  .overlay :global(a), .overlay :global(button) { pointer-events: auto; }
+  .stage[data-mode='explore'] .overlay { opacity: 0; }
+  .stage[data-mode='explore'] .overlay :global(*) { pointer-events: none; }
+
+  .hud { position: absolute; left: 0; right: 0; bottom: 22px; z-index: 3; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; pointer-events: none; }
+  .hud > * { pointer-events: auto; }
+  .caption { margin: 0; font-size: 12px; letter-spacing: .04em; color: var(--stage-muted); display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; max-width: 90ch; }
+  .live { width: 7px; height: 7px; border-radius: 50%; background: var(--m-teal); box-shadow: 0 0 0 0 rgba(49,184,189,.6); animation: pulse 2.4s infinite; }
+  .stage[data-static] .live { background: var(--stage-muted); animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(49,184,189,.55); } 70% { box-shadow: 0 0 0 8px rgba(49,184,189,0); } 100% { box-shadow: 0 0 0 0 rgba(49,184,189,0); } }
+  .sep { opacity: .5; }
+  .controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .stage[data-static] .modes { display: none; }
+  .modes { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(16,18,24,.6); border: 1px solid var(--stage-line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .modes button { appearance: none; border: 0; background: transparent; color: var(--stage-muted); font: 500 13px/1 var(--f-sans); height: 32px; padding: 0 14px; border-radius: 999px; cursor: pointer; }
+  .modes button[aria-pressed='true'] { background: var(--stage-ink); color: var(--stage); }
+  .picker { display: flex; gap: 8px; }
+  .pick { appearance: none; padding: 0; border: 1.5px solid transparent; border-radius: 10px; overflow: hidden; width: 56px; height: 40px; cursor: pointer; background: var(--stage-2); opacity: .6; transition: opacity .2s, border-color .2s; }
+  .pick img { width: 100%; height: 100%; object-fit: cover; }
+  .pick:hover { opacity: .9; }
+  .pick[aria-pressed='true'] { opacity: 1; border-color: var(--stage-ink); }
+  .hint { position: absolute; top: calc(var(--nav-h) + 16px); left: 50%; transform: translateX(-50%); z-index: 3; margin: 0; font-size: 12px; color: var(--stage-muted); background: rgba(16,18,24,.6); border: 1px solid var(--stage-line); padding: 8px 14px; border-radius: 999px; opacity: 0; transition: opacity .4s; pointer-events: none; white-space: nowrap; }
+  .stage[data-mode='explore'] .hint { opacity: 1; }
+  @media (max-width: 640px) { .pick { width: 44px; height: 34px; } .hint { white-space: normal; text-align: center; width: max-content; max-width: calc(100% - 32px); } }
+</style>

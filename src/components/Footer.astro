@@ -1,0 +1,52 @@
+---
+import { site, nav } from '../data/site.js';
+import { getCollection } from 'astro:content';
+const modules = (await getCollection('modules')).sort((a, b) => a.data.order - b.data.order);
+---
+<footer class="foot on-stage">
+  <div class="wrap">
+    <div class="top">
+      <div class="who">
+        <a class="brand" href="/"><img src="/images/logo-mark.svg" alt="" width="40" height="40" /><span>MVP Lab</span></a>
+        <p class="tag">{site.sub}<br /><span class="muted">{site.tagline}</span></p>
+      </div>
+      <div class="cols">
+        <div>
+          <p class="eyebrow">Research</p>
+          <ul>{modules.map((m) => <li><a href={`/research/${m.id}/`}>{m.data.title}</a></li>)}</ul>
+        </div>
+        <div>
+          <p class="eyebrow">Lab</p>
+          <ul>{nav.map((n) => <li><a href={n.href}>{n.label}</a></li>)}</ul>
+        </div>
+        <div>
+          <p class="eyebrow">Connect</p>
+          <ul>
+            <li><a href={`mailto:${site.email}`}>{site.email}</a></li>
+            <li><a href={site.github} rel="noopener">GitHub</a></li>
+            <li><a href={site.huggingface} rel="noopener">Hugging Face</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <hr class="rule" />
+    <div class="bottom mono">
+      <span>© {new Date().getFullYear()} MVP Lab · {site.location}</span>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .foot { padding: 80px 0 36px; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 48px; margin-bottom: 56px; }
+  @media (max-width: 800px) { .top { grid-template-columns: minmax(0, 1fr); } }
+  .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; font: 600 22px/1 var(--f-sans); letter-spacing: -0.02em; }
+  .tag { font-family: var(--f-display); font-weight: 500; letter-spacing: -0.03em; font-size: 24px; line-height: 1.2; margin: 24px 0 0; max-width: 18ch; }
+  .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  @media (max-width: 520px) { .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  li a { text-decoration: none; color: var(--stage-ink); opacity: .85; font-size: 15px; overflow-wrap: anywhere; }
+  li a:hover { opacity: 1; text-decoration: underline; }
+  .eyebrow { margin-bottom: 16px; }
+  .bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 24px; font-size: 12.5px; color: var(--stage-muted); }
+</style>

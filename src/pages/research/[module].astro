@@ -1,0 +1,113 @@
+---
+import Base from '../../layouts/Base.astro';
+import ModuleArt from '../../components/ModuleArt.astro';
+import ProjectCard from '../../components/ProjectCard.astro';
+import SplatStage from '../../components/SplatStage.astro';
+import { getCollection, render } from 'astro:content';
+import { scenes } from '../../data/scenes.js';
+
+export async function getStaticPaths() {
+  const modules = (await getCollection('modules')).sort((a, b) => a.data.order - b.data.order);
+  return modules.map((m, i) => ({ params: { module: m.id }, props: { m, next: modules[(i + 1) % modules.length], index: i } }));
+}
+const { m, next, index } = Astro.props;
+const { Content } = await render(m);
+const d = m.data;
+const [lead, ...rest] = d.projects;
+---
+<Base title={d.title} description={`${d.title} at MVP Lab: ${d.short}`}>
+  <section class="mhero" style={`--accent: var(--a-${d.accent})`}>
+    <div class="wrap row">
+      <div>
+        <p class="eyebrow reveal"><a href="/research/" class="crumb">Research</a><span aria-hidden="true">/</span><span class="mono">0{index + 1}</span><span class="dot"></span>{d.title}</p>
+        <h1 class="reveal" set:html={d.thesis} />
+        <div class="prose lede reveal"><Content /></div>
+        {d.themes.length > 0 && <ul class="themes reveal">{d.themes.map((t) => <li class="chip">{t}</li>)}</ul>}
+      </div>
+      <div class="art reveal"><ModuleArt kind={d.accent} /></div>
+    </div>
+  </section>
+
+  {d.accent === 'spatial' && (
+    <div id="worlds">
+      <SplatStage scenes={scenes.map((s) => s.id)} picker height="88svh" id="worlds-stage" label="Captured worlds · live 3DGS">
+        <div class="worlds-head wrap">
+          <p class="eyebrow"><span class="dot" style="background: var(--a-spatial)"></span>Captured worlds</p>
+          <h2>Walk through<br />our <em>captures</em>.</h2>
+        </div>
+      </SplatStage>
+      <div class="wrap pipeline">
+        <ol>
+          <li><span class="mono">01</span><strong>Capture</strong><span>Handheld rig: three cameras + LiDAR, walked through the space.</span></li>
+          <li><span class="mono">02</span><strong>Register</strong><span>Rig-refined camera poses aligned with the dense LiDAR map.</span></li>
+          <li><span class="mono">03</span><strong>Reconstruct</strong><span>Large-scale distributed 3D Gaussian splatting.</span></li>
+          <li><span class="mono">04</span><strong>Stream</strong><span>Compressed to levels of detail and streamed to the browser, coarse to fine.</span></li>
+        </ol>
+      </div>
+    </div>
+  )}
+
+  <section class="section" style={`--accent: var(--a-${d.accent})`}>
+    <div class="wrap">
+      {d.projects.length > 0 ? (
+        <>
+          <div class="head reveal">
+            <p class="eyebrow"><span class="dot"></span>Projects</p>
+          </div>
+          <div class="stack">
+            {lead && <ProjectCard p={lead} accent={d.accent} layout="wide" />}
+            {rest.length > 0 && <div class="grid g2">{rest.map((p) => <ProjectCard p={p} accent={d.accent} />)}</div>}
+          </div>
+        </>
+      ) : (
+        <div class="soon reveal">
+          <p class="eyebrow"><span class="dot"></span>Projects</p>
+          <h2>Materials are <em>on the way</em>.</h2>
+          <p class="lede">This page will feature the {d.title} team’s projects, demos and papers.</p>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <a class="next" href={`/research/${next.id}/`} style={`--accent: var(--a-${next.data.accent})`}>
+    <div class="wrap nrow">
+      <span class="eyebrow">Next direction</span>
+      <span class="nt"><span class="dot"></span>{next.data.title} <span class="arr">→</span></span>
+    </div>
+  </a>
+</Base>
+
+<style>
+  .mhero { padding: calc(var(--nav-h) + clamp(56px, 8vw, 120px)) 0 clamp(48px, 6vw, 96px); }
+  .row { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: clamp(32px, 6vw, 96px); align-items: center; }
+  @media (max-width: 860px) { .row { grid-template-columns: minmax(0, 1fr); } .art { max-width: 300px; order: -1; } }
+  .crumb { text-decoration: none; }
+  .crumb:hover { text-decoration: underline; }
+  .eyebrow .mono { color: var(--ink); }
+  h1 { font-size: clamp(42px, 6.2vw, 92px); max-width: 15ch; }
+  .prose { margin: 28px 0 24px; }
+  .prose :global(p) { margin: 0 0 12px; }
+  .themes { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; }
+
+  .worlds-head { position: absolute; left: 0; right: 0; top: calc(var(--nav-h) + 24px); color: var(--stage-ink); }
+  .worlds-head h2 { text-shadow: 0 2px 24px rgba(0,0,0,.4); }
+  .pipeline { padding-top: 0; }
+  .pipeline ol { list-style: none; margin: 0; padding: 28px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+  @media (max-width: 860px) { .pipeline ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .pipeline li { display: grid; gap: 6px; padding-top: 16px; border-top: 2px solid var(--a-spatial); font-size: 14.5px; color: var(--muted); }
+  .pipeline li .mono { font-size: 12px; color: #12699c; }   /* accent darkened for small text (5:1) */
+  .pipeline strong { color: var(--ink); font-size: 17px; }
+
+  .head { margin-bottom: 28px; }
+  .stack { display: grid; gap: clamp(16px, 2vw, 28px); }
+  .soon { max-width: 720px; }
+  .soon .lede { margin-top: 18px; }
+  .next { display: block; text-decoration: none; border-top: 1px solid var(--line); padding: clamp(40px, 6vw, 72px) 0; transition: background .3s; }
+  .next:hover { background: var(--paper-2); }
+  .nrow { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .next .eyebrow { margin: 0; }
+  .nt { font-family: var(--f-display); font-weight: 520; letter-spacing: -0.045em; font-size: clamp(32px, 4.4vw, 56px); display: inline-flex; align-items: center; gap: 16px; }
+  .nt .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
+  .nt .arr { transition: transform .3s; }
+  .next:hover .nt .arr { transform: translateX(8px); }
+</style>

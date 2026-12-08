@@ -1,0 +1,173 @@
+---
+import Base from '../layouts/Base.astro';
+import SplatStage from '../components/SplatStage.astro';
+import ModuleCard from '../components/ModuleCard.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import { getCollection } from 'astro:content';
+import { site, news, roles, fmtDate } from '../data/site.js';
+import { scenes } from '../data/scenes.js';
+
+const modules = (await getCollection('modules')).sort((a, b) => a.data.order - b.data.order);
+const titleOf = Object.fromEntries(modules.map((m) => [m.data.accent, m.data.title]));
+const featured = modules.flatMap((m) => m.data.projects.filter((p) => p.featured).map((p) => ({ p, m })));
+const heroScene = scenes[0].id;
+---
+<Base navTheme="stage">
+  <SplatStage scenes={[heroScene]} id="hero" eager>
+    <div class="hero wrap on-stage">
+      <p class="eyebrow"><span class="dot" style="background: var(--m-teal)"></span>{site.fullName} · London</p>
+      <h1>From <em>multimodal perception</em>,<br class="br-wide" /> to <em>virtual world modeling</em>,<br class="br-wide" /> to <em>physical interaction</em>.</h1>
+      <p class="lede">{site.tagline}</p>
+      <div class="cta">
+        <a class="btn solid" href="/research/">Explore our research <span class="arr">→</span></a>
+        <a class="btn" href="/join/">Join us</a>
+      </div>
+    </div>
+  </SplatStage>
+
+  <section class="section">
+    <div class="wrap split">
+      <p class="eyebrow reveal"><span class="dot"></span>About the lab</p>
+      <div>
+        <p class="statement reveal">We turn frontier research into <em>working systems</em>, <span class="dim">from reproducible multimodal training and long-video understanding to real-time generation and the 3D worlds behind this page.</span></p>
+        <p class="reveal" style="margin-top: 32px"><a class="link-arrow" href="/about/">About MVP Lab <span class="arr">→</span></a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tight" id="research">
+    <div class="wrap">
+      <div class="head reveal">
+        <p class="eyebrow"><span class="dot"></span>Research</p>
+        <h2>Four directions, <em>one</em> loop:<br /><span class="loop"><span class="lw" data-k="multimodal">perceive</span>, <span class="lw" data-k="generative">create</span>, <span class="lw" data-k="spatial">simulate</span>, <span class="lw" data-k="physical">act</span>.</span></h2>
+      </div>
+      <div class="grid g4 modules">
+        {modules.map((m, i) => <ModuleCard id={m.id} index={i} title={m.data.title} short={m.data.short} accent={m.data.accent} status={m.data.status} />)}
+      </div>
+    </div>
+  </section>
+
+  <section class="section worlds on-stage">
+    <div class="wrap split">
+      <div class="reveal">
+        <p class="eyebrow"><span class="dot" style="background: var(--a-spatial)"></span>Spatial AI · Captured worlds</p>
+        <h2>Real places, <em>rebuilt</em> in 3D, rendered live in your browser.</h2>
+        <p class="lede" style="color: var(--stage-muted)">Ninety scenes captured with our handheld camera-and-LiDAR rig across London, Cambridge, Edinburgh and York, reconstructed with our large-scale Gaussian splatting pipeline.</p>
+        <p style="margin-top: 28px"><a class="btn" href="/research/spatial/#worlds">Walk through them <span class="arr">→</span></a></p>
+      </div>
+      <div class="mosaic reveal">
+        {scenes.slice(0, 4).map((s, i) => (
+          <a href={`/research/spatial/#worlds`} class={`tile t${i}`}>
+            <img src={s.poster} alt={`${s.place}, ${s.city}`} loading="lazy" />
+            <span class="mono">{s.place} · {s.city}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="head reveal">
+        <p class="eyebrow"><span class="dot"></span>Selected work</p>
+        <h2>Recent projects</h2>
+      </div>
+      <div class="grid g2">
+        {featured.slice(0, 4).map(({ p, m }) => <ProjectCard p={p} accent={m.data.accent} moduleTitle={m.data.title} />)}
+      </div>
+    </div>
+  </section>
+
+  <section class="section tight">
+    <div class="wrap split">
+      <div class="reveal">
+        <p class="eyebrow"><span class="dot"></span>News</p>
+        <h2>Latest</h2>
+      </div>
+      <ol class="news">
+        {news.map((n) => (
+          <li class="reveal" style={`--accent: var(--a-${n.module})`}>
+            <time class="mono" datetime={n.date}>{fmtDate(n.date)}</time>
+            <a href={n.href} rel="noopener"><span class="dot" aria-hidden="true"></span><span class="visually-hidden">{titleOf[n.module]}: </span>{n.title}</a>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <section class="section join">
+    <div class="wrap">
+      <div class="join-card reveal">
+        <div>
+          <p class="eyebrow"><span class="dot"></span>Join us · {roles.length} open roles</p>
+          <h2>Build what comes <em>next</em>.</h2>
+          <p class="lede">We don’t judge candidates by pedigree or paper count. Show us hard problems solved, strong systems built, exceptional work in any form.</p>
+        </div>
+        <div class="roles">
+          {roles.map((r) => (
+            <a class="role" href={`/join/#${r.id}`}>
+              <span class="rt">{r.title}</span>
+              <span class="rm mono">{r.type} · {r.place}</span>
+              <span class="arr" aria-hidden="true">→</span>
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero { position: absolute; left: 0; right: 0; bottom: clamp(96px, 14vh, 150px); color: var(--stage-ink); background: none; }
+  .hero .eyebrow { color: rgba(238,240,244,.8); text-shadow: 0 1px 12px rgba(0,0,0,.6); }
+  .hero h1 { max-width: 22ch; font-size: clamp(40px, 5.6vw, 84px); text-wrap: balance; }
+  .hero h1 :global(em) { filter: drop-shadow(0 2px 18px rgba(0,0,0,.35)); }
+  .hero .lede { color: rgba(238,240,244,.86); margin: 26px 0 0; max-width: 44ch; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 32px; }
+  @media (max-width: 640px) { .hero h1 .br-wide { display: none; } .hero { bottom: 130px; } .hero .lede { font-size: 17px; } }
+
+  .head { margin-bottom: clamp(36px, 5vw, 64px); max-width: 900px; }
+  /* hovering a direction card lights up its step in the loop above */
+  .loop .lw { position: relative; transition: color .3s, opacity .3s; }
+  .loop .lw::after { content: ''; position: absolute; left: 0; right: 0; bottom: .02em; height: .07em; border-radius: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .35s cubic-bezier(.2,.7,.2,1); }
+  #research:has(.mcard:is(:hover, :focus-visible)) .loop .lw { opacity: .35; }
+  #research:has(.mcard[data-accent="multimodal"]:is(:hover, :focus-visible)) .loop .lw[data-k="multimodal"] { opacity: 1; color: var(--a-multimodal); }
+  #research:has(.mcard[data-accent="multimodal"]:is(:hover, :focus-visible)) .loop .lw[data-k="multimodal"]::after { transform: scaleX(1); }
+  #research:has(.mcard[data-accent="generative"]:is(:hover, :focus-visible)) .loop .lw[data-k="generative"] { opacity: 1; color: var(--a-generative); }
+  #research:has(.mcard[data-accent="generative"]:is(:hover, :focus-visible)) .loop .lw[data-k="generative"]::after { transform: scaleX(1); }
+  #research:has(.mcard[data-accent="spatial"]:is(:hover, :focus-visible)) .loop .lw[data-k="spatial"] { opacity: 1; color: var(--a-spatial); }
+  #research:has(.mcard[data-accent="spatial"]:is(:hover, :focus-visible)) .loop .lw[data-k="spatial"]::after { transform: scaleX(1); }
+  #research:has(.mcard[data-accent="physical"]:is(:hover, :focus-visible)) .loop .lw[data-k="physical"] { opacity: 1; color: var(--a-physical); }
+  #research:has(.mcard[data-accent="physical"]:is(:hover, :focus-visible)) .loop .lw[data-k="physical"]::after { transform: scaleX(1); }
+  @media (prefers-reduced-motion: reduce) { .loop .lw, .loop .lw::after { transition: none; } }
+  .modules { align-items: stretch; }
+
+  .worlds h2 { margin-bottom: 24px; }
+  .mosaic { display: grid; grid-template-columns: 1.2fr 1fr; grid-template-rows: 1fr 1fr; gap: 12px; aspect-ratio: 4 / 3.2; }
+  .tile { position: relative; overflow: hidden; border-radius: 12px; background: var(--stage-2); }
+  .tile.t0 { grid-row: span 2; }
+  .tile.t3 { display: none; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; transition: transform 1s cubic-bezier(.2,.7,.2,1); }
+  .tile:hover img { transform: scale(1.05); }
+  .tile span { position: absolute; left: 12px; bottom: 10px; font-size: 11.5px; color: var(--stage-ink); text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+
+  .news { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+  .news li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .news time { font-size: 13px; color: var(--muted); }
+  .news a { text-decoration: none; font-size: 17px; line-height: 1.45; display: inline; }
+  .news a:hover { text-decoration: underline; }
+  .news .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 10px; transform: translateY(-1px); }
+  @media (max-width: 520px) { .news li { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+
+  .join-card { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: end; background: var(--card); border: 1px solid var(--line); border-radius: calc(var(--radius) + 6px); padding: clamp(28px, 5vw, 64px); position: relative; overflow: hidden; }
+  .join-card::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--brand); }
+  @media (max-width: 860px) { .join-card { grid-template-columns: minmax(0, 1fr); } }
+  .join-card .lede { margin-top: 20px; }
+  .roles { display: grid; gap: 10px; }
+  .role { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 4px 12px; text-decoration: none; padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; transition: border-color .2s, background .2s; }
+  .role:hover { border-color: var(--ink); background: var(--paper); }
+  .rt { font-weight: 600; font-size: 17px; }
+  .rm { font-size: 12.5px; color: var(--muted); grid-row: 2; }
+  .role .arr { grid-row: span 2; align-self: center; font-size: 20px; transition: transform .2s; }
+  .role:hover .arr { transform: translateX(4px); }
+</style>

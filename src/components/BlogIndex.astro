@@ -1,0 +1,55 @@
+---
+// The blog index in one language (English at /blog/, Chinese at /blog/zh/).
+import Base from '../layouts/Base.astro';
+import '../styles/blog.css';
+import { getPosts, groupPosts, fmtPostDate, LANG_LABEL, BLOG_UI, categoryLabel, authorInfo, BLOG_LANGS, HTML_LANG, indexUrl, postUrl } from '../lib/blog.js';
+interface Props { lang: 'en' | 'zh'; }
+const { lang } = Astro.props;
+const t = BLOG_UI[lang];
+const groups = groupPosts(await getPosts());
+---
+<Base title={lang === 'zh' ? '博客' : 'Blog'} description={t.desc} lang={HTML_LANG[lang]} alternates={BLOG_LANGS.map((l) => ({ lang: HTML_LANG[l], href: indexUrl(l) }))}>
+  <section class="section" style="padding-top: calc(var(--nav-h) + clamp(56px, 8vw, 110px))" lang={HTML_LANG[lang]}>
+    <div class="wrap">
+      <div class="wl-head">
+        <div class="wl-top reveal">
+          <p class="eyebrow"><span class="dot"></span>{t.eyebrow}</p>
+          <span class="lang-sw" role="group" aria-label={t.language}>
+            {BLOG_LANGS.map((l) => l === lang
+              ? <b aria-current="true">{LANG_LABEL[l]}</b>
+              : <a href={indexUrl(l)} hreflang={HTML_LANG[l]} lang={HTML_LANG[l]}>{LANG_LABEL[l]}</a>)}
+          </span>
+        </div>
+        <p class="wl-sub reveal">{t.sub}</p>
+      </div>
+      {groups.length === 0 ? <p class="muted">{t.empty}</p> : (
+        <div class="wl-grid">
+          {groups.map((g) => {
+            const p = g.pick(lang);
+            const fallback = p.data.lang !== lang;
+            return (
+              <article class="wl-card reveal" lang={HTML_LANG[p.data.lang]}>
+                <a class="wl-link" href={postUrl(p)}>
+                  <div class="wl-cover">{p.data.cover && <img src={p.data.cover} alt="" loading="lazy" />}</div>
+                  <div class="wl-meta">
+                    <time datetime={p.data.date.toISOString().slice(0, 10)}>{fmtPostDate(p.data.date, lang)}</time>
+                    <span aria-hidden="true">·</span><b>{categoryLabel(p.data.category, lang)}</b>
+                    {g.versions.length > 1
+                      ? g.versions.map((v) => <span class="lang">{LANG_LABEL[v.data.lang] || v.data.lang}</span>)
+                      : fallback && <span class="lang">{LANG_LABEL[p.data.lang]}</span>}
+                  </div>
+                  <h2 class="wl-title">{p.data.title}</h2>
+                  <p class="wl-ex">{p.data.summary}</p>
+                  {(() => { const a = authorInfo(p.data.author); return a && (
+                    <p class="wl-by">{a.photo && <img src={a.photo} alt="" width="24" height="24" loading="lazy" />}<span>{a.name}</span></p>
+                  ); })()}
+                  <span class="wl-more">{t.readMore}</span>
+                </a>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  </section>
+</Base>

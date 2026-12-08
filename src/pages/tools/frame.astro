@@ -1,0 +1,27 @@
+---
+// Internal: one captured world full-screen with no chrome, for rendering posters and checking views.
+//   /tools/frame/?scene=<id>&t=<0..1>   (window.__stage exposes the viewer; window.__ready when streamed)
+import '../../styles/global.css';
+import { scenes, SPLAT_BASE } from '../../data/scenes.js';
+---
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="robots" content="noindex" /><title>Frame</title>
+<style>html,body{margin:0;height:100%;background:#07080b;overflow:hidden}#v{position:fixed;inset:0}#v canvas{width:100%;height:100%}astro-dev-toolbar{display:none!important}</style>
+</head><body><div id="v"></div>
+<script define:vars={{ scenes, SPLAT_BASE }}>window.__scenes = scenes; window.__base = SPLAT_BASE;</script>
+<script>
+  import { SplatStage } from '../../scripts/splat-stage.js';
+  const q = new URLSearchParams(location.search);
+  const W = window as any;
+  const id = q.get('scene') || W.__scenes[0].id;
+  // any converted folder under SPLAT_BASE works, listed in scenes.js or not
+  const scene = W.__scenes.find((s: any) => s.id === id) || { id, url: `${W.__base}/${id}/lod-meta.json`, pathUrl: `${W.__base}/${id}/path.json` };
+  const stage = await new SplatStage(document.getElementById('v')!, { reveal: false, quality: 'high', exposure: +(q.get('exposure') || 1) }).init();
+  stage.paused = true;
+  (window as any).__stage = stage;
+  const path = await fetch(scene.pathUrl).then((r) => r.json());
+  await stage.load({ ...scene, ...path, step: 0.2, start: +(q.get('t') || scene.start || 0.2), range: [0, 1] });
+  if (q.get('yaw')) stage.look.yaw = +q.get('yaw')!;
+  stage.addEventListener('ready', () => { (window as any).__ready = true; });
+</script>
+</body></html>

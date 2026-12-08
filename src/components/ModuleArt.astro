@@ -1,0 +1,189 @@
+---
+// Literal, domain-specific illustrations for the four research directions, on a dark "screen" panel:
+//   multimodal  image, video, text and audio flow into one model, which answers in language
+//   generative  a film strip whose frames resolve from noise into a moving scene, left to right in time
+//   spatial     real data: a top-down slice of our Natural History Museum capture (3DGS centres, true colour)
+//               with the walked camera path and frustums
+//   physical    a robot arm sees (camera cone), touches (tactile pads) and acts (grasp and planned move)
+import spatialPath from '../data/art/spatial-path.json';   // camera path in panel coordinates (topdown_raster.py)
+interface Props { kind: 'multimodal' | 'generative' | 'spatial' | 'physical'; class?: string; }
+const { kind, class: cls = '' } = Astro.props;
+
+const ACC = { multimodal: '#8d7dff', generative: '#ff7aa2', spatial: '#4fb4ee', physical: '#ffb547' }[kind];
+const ACC2 = { multimodal: '#4fb4ee', generative: '#ffb08a', spatial: '#5fe0d6', physical: '#ffd36b' }[kind];
+const LABEL = {
+  multimodal: 'Image, video, text and audio flowing into one multimodal model that answers in language',
+  generative: 'A film strip whose frames resolve from noise into a moving scene over time',
+  spatial: 'Top-down view of our 3D Gaussian splatting capture of the Natural History Museum, with the camera path',
+  physical: 'A robot arm with a camera and tactile sensors grasping a cube and planning where to place it',
+}[kind];
+
+let seed = [...kind].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
+const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+const W = 360, H = 240;
+
+// generative: five frames from noise to picture
+const frames = [0, 1, 2, 3, 4].map((i) => {
+  const x = 22 + i * 64;
+  const clean = i / 4;
+  const noise = Array.from({ length: Math.round(150 * (1 - clean) ** 1.3) }, () => ({
+    x: x + rnd() * 56, y: 66 + rnd() * 108, r: 0.7 + rnd() * 1.6,
+    c: ['#ff7aa2', '#ffb08a', '#8d7dff', '#ffffff'][Math.floor(rnd() * 4)], o: 0.35 + rnd() * 0.6,
+  }));
+  return { x, clean, noise, ball: { x: x + 10 + i * 9, y: 140 - Math.sin((i / 4) * Math.PI) * 34 } };
+});
+
+// spatial: a dense top-down render of the capture (public/images/art/spatial-topdown.webp, made by
+// mvp-lab-assets/scripts/topdown_raster.py) with the walked camera path drawn on top as vectors
+const path = spatialPath.path;
+const pathD = path.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+const frustums = [0.12, 0.5, 0.88].map((t) => {
+  const i = Math.min(path.length - 2, Math.floor(t * (path.length - 1)));
+  const [x0, y0] = path[i], [x1, y1] = path[i + 1];
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  const L = 24, s = 0.5;
+  const p = (ang) => `${(x0 + Math.cos(ang) * L).toFixed(1)},${(y0 + Math.sin(ang) * L).toFixed(1)}`;
+  return `M${x0.toFixed(1)},${y0.toFixed(1)} L${p(a - s)} L${p(a + s)} Z`;
+});
+
+// physical: tactile pad sensor grid
+const pads = Array.from({ length: 12 }, (_, i) => ({ dx: (i % 3) * 4, dy: Math.floor(i / 3) * 4, d: (i * 0.13) % 1 }));
+---
+<svg class={`art art-${kind} ${cls}`} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={LABEL} style={`--acc:${ACC};--acc2:${ACC2}`}>
+  <defs>
+    <linearGradient id={`g-${kind}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color={ACC} /><stop offset="1" stop-color={ACC2} /></linearGradient>
+    <radialGradient id={`v-${kind}`} cx=".75" cy=".15" r="1"><stop offset="0" stop-color={ACC} stop-opacity=".22" /><stop offset=".6" stop-color={ACC} stop-opacity="0" /></radialGradient>
+    <filter id={`glow-${kind}`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+  </defs>
+  <rect width={W} height={H} rx="14" fill="#0b0d13" />
+  <rect width={W} height={H} rx="14" fill={`url(#v-${kind})`} />
+
+  {kind === 'multimodal' && (
+    <g>
+      {/* four inputs, large: image, video, text, audio */}
+      <g class="tile">
+        <rect x="12" y="20" width="78" height="96" rx="10" />
+        <circle cx="70" cy="42" r="8" fill="#ffd36b" />
+        <path d="M18 98 L42 60 L56 78 L68 66 L86 98 Z" fill={ACC} fill-opacity=".7" />
+        <text x="20" y="110" class="lbl big">image</text>
+      </g>
+      <g class="tile">
+        <rect x="98" y="20" width="78" height="96" rx="10" />
+        {[0, 1, 2].map((i) => <rect x={106 + i * 22} y="40" width="18" height="46" rx="3" fill={ACC2} fill-opacity={0.3 + i * 0.25} />)}
+        {[0, 1, 2, 3, 4, 5].map((i) => <><rect x={106 + i * 11.6} y="28" width="6" height="5" rx="1.5" fill="#cfd3dc" opacity=".5" /><rect x={106 + i * 11.6} y="92" width="6" height="5" rx="1.5" fill="#cfd3dc" opacity=".5" /></>)}
+        <text x="106" y="110" class="lbl big">video</text>
+      </g>
+      <g class="tile">
+        <rect x="12" y="124" width="78" height="96" rx="10" />
+        {[58, 44, 52, 36].map((w, i) => <rect x="22" y={140 + i * 13} width={w} height="6" rx="3" fill="#cfd3dc" opacity={0.85 - i * 0.1} />)}
+        <text x="20" y="214" class="lbl big">text</text>
+      </g>
+      <g class="tile">
+        <rect x="98" y="124" width="78" height="96" rx="10" />
+        {Array.from({ length: 12 }, (_, i) => { const h = 8 + Math.abs(Math.sin(i * 1.7) * 30 + Math.sin(i * 0.6) * 8); return <rect x={106 + i * 5.6} y={166 - h / 2} width="3.4" height={h} rx="1.7" fill={ACC2} />; })}
+        <text x="106" y="214" class="lbl big">audio</text>
+      </g>
+      {/* into one model */}
+      {[68, 172].map((y) => <path class="flow" d={`M176 ${y} C 192 ${y}, 190 120, 200 120`} />)}
+      {[68, 172].map((y) => <path class="flow" d={`M90 ${y} C 96 ${y}, 96 ${y}, 98 ${y}`} />)}
+      <rect x="200" y="78" width="84" height="84" rx="18" fill={`url(#g-${kind})`} filter={`url(#glow-${kind})`} />
+      {Array.from({ length: 16 }, (_, i) => <rect x={212 + (i % 4) * 16} y={90 + Math.floor(i / 4) * 16} width="11" height="11" rx="2.5" fill="#fff" opacity={0.35 + ((i * 7) % 5) * 0.12} />)}
+      {/* the answer, in language */}
+      <path class="flow" d="M284 120 L296 120" />
+      <path d="M298 64 h48 a8 8 0 0 1 8 8 v80 a8 8 0 0 1 -8 8 h-30 l-10 12 v-12 h-8 a8 8 0 0 1 -8 -8 v-80 a8 8 0 0 1 8 -8 z" fill="#161a24" stroke={ACC} stroke-width="1.5" />
+      {[38, 30, 36, 22, 32].map((w, i) => <rect x="306" y={78 + i * 14} width={w} height="6" rx="3" fill="#eef0f4" opacity={0.9 - i * 0.12} />)}
+    </g>
+  )}
+
+  {kind === 'generative' && (
+    <g>
+      <rect x="10" y="52" width="340" height="136" rx="6" fill="#151820" />
+      {Array.from({ length: 28 }, (_, i) => <><rect x={16 + i * 12} y="57" width="6" height="5" rx="1.2" fill="#2a2f3b" /><rect x={16 + i * 12} y="178" width="6" height="5" rx="1.2" fill="#2a2f3b" /></>)}
+      {frames.map((f, i) => (
+        <g class="frame" style={`--i:${i}`}>
+          <clipPath id={`fc-${i}`}><rect x={f.x} y="66" width="56" height="108" rx="3" /></clipPath>
+          <g clip-path={`url(#fc-${i})`}>
+            <rect x={f.x} y="66" width="56" height="108" fill="#0e1018" />
+            <g opacity={f.clean}>
+              <rect x={f.x} y="66" width="56" height="70" fill={`url(#g-${kind})`} opacity=".55" />
+              <circle cx={f.x + 42} cy="84" r="7" fill="#ffe2a8" />
+              <path d={`M${f.x} 150 Q ${f.x + 18} 126 ${f.x + 34} 140 T ${f.x + 56} 132 V 174 H ${f.x} Z`} fill="#3a2140" />
+              <path d={`M${f.x} 160 Q ${f.x + 26} 146 ${f.x + 56} 156 V 174 H ${f.x} Z`} fill="#24162b" />
+              <circle cx={f.ball.x} cy={f.ball.y} r="5" fill="#fff" />
+            </g>
+            {f.noise.map((n) => <circle cx={n.x.toFixed(1)} cy={n.y.toFixed(1)} r={n.r.toFixed(1)} fill={n.c} opacity={n.o.toFixed(2)} />)}
+          </g>
+          <rect x={f.x} y="66" width="56" height="108" rx="3" fill="none" stroke="#2f3442" />
+        </g>
+      ))}
+      <path d="M22 212 H 334" stroke="#3a3f4d" stroke-width="1.2" />
+      <path d="M328 207 L336 212 L328 217" fill="none" stroke="#3a3f4d" stroke-width="1.2" />
+      <circle class="playhead" cx="22" cy="212" r="4" fill={ACC} filter={`url(#glow-${kind})`} />
+      <text x="22" y="40" class="lbl">noise</text>
+      <text x="338" y="40" class="lbl" text-anchor="end">video</text>
+      <text x="180" y="232" class="lbl" text-anchor="middle">time →</text>
+    </g>
+  )}
+
+  {kind === 'spatial' && (
+    <g>
+      <image href="/images/art/spatial-topdown.webp" x="0" y="0" width={W} height={H} preserveAspectRatio="xMidYMid slice" />
+      <path d={pathD} fill="none" stroke={ACC2} stroke-width="3.4" stroke-linecap="round" filter={`url(#glow-${kind})`} class="trail" />
+      {frustums.map((d) => <path d={d} fill={ACC} fill-opacity=".2" stroke={ACC} stroke-width="1.6" stroke-linejoin="round" />)}
+    </g>
+  )}
+
+  {kind === 'physical' && (
+    <g>
+      {/* floor */}
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => <path d={`M${20 + i * 54} 222 L${110 + i * 24} 176`} stroke="#232837" />)}
+      {[176, 190, 206, 222].map((y) => <path d={`M${y === 176 ? 110 : 20} ${y} H ${y === 176 ? 254 : 344}`} stroke="#232837" />)}
+      {/* camera and its view cone (see) */}
+      <path d="M42 46 L 238 150 L 196 176 Z" fill={ACC} fill-opacity=".07" />
+      <rect x="26" y="34" width="26" height="18" rx="4" fill="#1b2030" stroke="#cfd3dc" stroke-width="1.2" />
+      <circle cx="39" cy="43" r="4.5" fill={ACC} />
+      {/* target zone + planned move (act) */}
+      <rect x="282" y="160" width="40" height="22" rx="3" fill="none" stroke={ACC2} stroke-dasharray="4 3" />
+      <path class="plan" d="M236 120 C 260 70, 300 80, 302 150" fill="none" stroke={ACC2} stroke-width="1.5" stroke-dasharray="5 4" />
+      <path d="M296 144 L302 153 L308 144" fill="none" stroke={ACC2} stroke-width="1.5" />
+      {/* the cube */}
+      <path d="M216 168 l22 -11 l22 11 l-22 11 z" fill={ACC2} />
+      <path d="M216 168 v20 l22 11 v-20 z" fill={ACC} />
+      <path d="M260 168 v20 l-22 11 v-20 z" fill="#b8650a" />
+      {/* arm */}
+      <path d="M86 214 h44 l-6 -14 h-32 z" fill="#2a3040" stroke="#cfd3dc" stroke-width="1.2" />
+      <path d="M108 200 L 140 108 L 222 112 L 238 140" fill="none" stroke="#cfd3dc" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M108 200 L 140 108 L 222 112 L 238 140" fill="none" stroke="#0b0d13" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+      {[[108, 200], [140, 108], [222, 112]].map(([x, y]) => <circle cx={x} cy={y} r="8" fill="#1b2030" stroke={ACC} stroke-width="2" />)}
+      {/* gripper with tactile pads (touch) */}
+      <path d="M226 142 L 214 160 M 250 142 L 262 160" stroke="#cfd3dc" stroke-width="5" stroke-linecap="round" />
+      <path d="M226 142 H 250" stroke="#cfd3dc" stroke-width="5" stroke-linecap="round" />
+      {pads.map((p) => <><circle class="tac" cx={206 + p.dx} cy={152 + p.dy} r="1.4" fill={ACC2} style={`--d:${p.d}`} /><circle class="tac" cx={262 + p.dx} cy={152 + p.dy} r="1.4" fill={ACC2} style={`--d:${p.d}`} /></>)}
+      <text x="60" y="44" class="lbl">see</text>
+      <text x="198" y="158" class="lbl" text-anchor="end">touch</text>
+      <text x="306" y="96" class="lbl">act</text>
+    </g>
+  )}
+</svg>
+
+<style>
+  .art { width: 100%; height: auto; display: block; border-radius: 12px; }
+  .art :global(.lbl) { font: 500 10.5px var(--f-mono); fill: #a3a8b4; letter-spacing: .04em; }
+  .art :global(.lbl.big) { font-size: 12.5px; fill: #d4d8e0; }
+  .art-multimodal :global(.tile > rect:first-child) { fill: #161a24; stroke: #2f3442; }
+  .art :global(.flow) { fill: none; stroke: var(--acc); stroke-width: 1.4; stroke-dasharray: 4 5; opacity: .9; animation: flow 1.6s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -18; } }
+  .art :global(.frame) { animation: dev 6s ease-in-out infinite; animation-delay: calc(var(--i) * .25s); }
+  @keyframes dev { 0%, 100% { opacity: 1; } 50% { opacity: .82; } }
+  .art :global(.playhead) { animation: play 6s linear infinite; }
+  @keyframes play { from { transform: translateX(0); } to { transform: translateX(312px); } }
+  .art :global(.trail) { stroke-dasharray: 600; stroke-dashoffset: 600; animation: trail 5s ease-out infinite; }
+  @keyframes trail { 0% { stroke-dashoffset: 600; } 60%, 100% { stroke-dashoffset: 0; } }
+  .art :global(.tac) { animation: tac 1.4s ease-in-out infinite; animation-delay: calc(var(--d) * 1.4s); }
+  @keyframes tac { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+  .art :global(.plan) { animation: flow 1.6s linear infinite; }
+  @media (prefers-reduced-motion: reduce) {
+    .art :global(*) { animation: none !important; }
+    .art :global(.trail) { stroke-dashoffset: 0; }
+  }
+</style>

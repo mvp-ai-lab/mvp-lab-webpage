@@ -1,0 +1,25 @@
+---
+import Base from '../layouts/Base.astro';
+import ParticleGlyph from '../components/ParticleGlyph.astro';
+---
+<Base title="Not found">
+  <section class="nf">
+    <div class="wrap row">
+      <div>
+        <p class="eyebrow"><span class="dot"></span>404</p>
+        <h1>This page <em>dispersed</em>.</h1>
+        <p class="lede">The page you were looking for isn’t here. It may have moved when we rebuilt the site.</p>
+        <p class="cta"><a class="btn solid" href="/">Back home <span class="arr">→</span></a><a class="btn" href="/research/">Our research</a></p>
+      </div>
+      <div class="art" aria-hidden="true"><ParticleGlyph kind="spatial" count={300} /></div>
+    </div>
+  </section>
+</Base>
+<style>
+  .nf { min-height: 100svh; display: flex; align-items: center; padding: calc(var(--nav-h) + 48px) 0 64px; }
+  .row { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 48px; align-items: center; }
+  @media (max-width: 760px) { .row { grid-template-columns: minmax(0, 1fr); } .art { max-width: 220px; order: -1; } }
+  .lede { margin: 24px 0 32px; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  .art { opacity: .55; }
+</style>

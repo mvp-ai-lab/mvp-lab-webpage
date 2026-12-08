@@ -1,0 +1,86 @@
+---
+import Base from '../layouts/Base.astro';
+import { roles, site } from '../data/site.js';
+---
+<Base title="Join Us" description="Open roles at MVP Lab in London.">
+  <section class="intro">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow reveal"><span class="dot"></span>Join us</p>
+        <h1 class="reveal">Do the best work of your <em>career</em>.</h1>
+      </div>
+      <p class="statement reveal">We don’t judge candidates by pedigree or a single metric such as paper count. <span class="dim">We care about your ability to solve hard problems, build strong technical systems, and show exceptional work in any form, from research to outstanding open-source projects.</span></p>
+    </div>
+  </section>
+
+  <section class="section tight">
+    <div class="wrap">
+      <p class="eyebrow reveal"><span class="dot"></span>Open roles · {roles.length}</p>
+      <div class="roles">
+        {roles.map((r) => (
+          <details class="role reveal" id={r.id} style={`--accent: var(--a-${r.module})`}>
+            <summary>
+              <span class="rt">{r.title}</span>
+              <span class="rm mono">{r.type} · {r.place} · {r.mode}</span>
+              <span class="plus" aria-hidden="true"></span>
+            </summary>
+            <div class="rbody">
+              <p class="lede">{r.summary}</p>
+              <div class="cols">
+                <div><h3>Focus</h3><ul>{r.focus.map((x) => <li>{x}</li>)}</ul></div>
+                <div><h3>Requirements</h3><ul>{r.requirements.map((x) => <li>{x}</li>)}</ul></div>
+                <div><h3>Salary &amp; benefits</h3><ul>{r.benefits.map((x) => <li>{x}</li>)}</ul></div>
+              </div>
+              <p class="apply">
+                <a class="btn solid" href={`mailto:${site.email}?subject=${encodeURIComponent(`Application: ${r.title}`)}`}>Apply by email <span class="arr">→</span></a>
+                <span class="muted">Send your resume and best work to <a href={`mailto:${site.email}`}>{site.email}</a>.</span>
+              </p>
+            </div>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section tight">
+    <div class="wrap">
+      <div class="open reveal">
+        <h2>Don’t see your role?</h2>
+        <p class="lede">We also welcome researchers in generative, spatial and physical AI. Write to us with what you’ve built.</p>
+        <a class="btn" href={`mailto:${site.email}?subject=${encodeURIComponent('Open application')}`}>Open application <span class="arr">→</span></a>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  // open the role named in the URL hash
+  const open = () => { const el = document.getElementById(location.hash.slice(1)); if (el instanceof HTMLDetailsElement) el.open = true; };
+  addEventListener('hashchange', open); open();
+</script>
+
+<style>
+  .intro { padding: calc(var(--nav-h) + clamp(64px, 10vw, 140px)) 0 clamp(24px, 4vw, 48px); }
+  .intro h1 { max-width: 11ch; }
+  .intro .statement { font-size: clamp(24px, 2.6vw, 36px); }
+  .roles { display: grid; gap: 14px; }
+  .role { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); overflow: hidden; }
+  .role[open] { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; padding: clamp(20px, 3vw, 32px); }
+  summary::-webkit-details-marker { display: none; }
+  .rt { font-family: var(--f-display); font-weight: 540; letter-spacing: -0.04em; font-size: clamp(26px, 3vw, 38px); line-height: 1.08; }
+  .rm { grid-row: 2; font-size: 13px; color: var(--muted); }
+  .plus { grid-row: span 2; align-self: center; width: 36px; height: 36px; border: 1px solid var(--line-strong); border-radius: 50%; position: relative; transition: transform .3s; }
+  .plus::before, .plus::after { content: ''; position: absolute; left: 50%; top: 50%; width: 12px; height: 1.5px; background: var(--ink); transform: translate(-50%, -50%); }
+  .plus::after { transform: translate(-50%, -50%) rotate(90deg); }
+  .role[open] .plus { transform: rotate(45deg); }
+  .rbody { padding: 0 clamp(20px, 3vw, 32px) clamp(24px, 3vw, 36px); }
+  .rbody .lede { margin: 0 0 28px; }
+  .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; padding-top: 24px; border-top: 1px solid var(--line); }
+  @media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  .cols h3 { font-size: 13px; font-family: var(--f-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 500; margin-bottom: 12px; }
+  .cols ul { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 15.5px; display: grid; gap: 8px; }
+  .apply { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 32px 0 0; }
+  .open { padding: clamp(28px, 5vw, 56px); border: 1px dashed var(--line-strong); border-radius: var(--radius); }
+  .open .lede { margin: 16px 0 24px; }
+</style>

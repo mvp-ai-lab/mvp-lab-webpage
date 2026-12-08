@@ -1,0 +1,87 @@
+---
+// One blog post in the JaYus reader layout: contents on the left (they follow your place), text in the middle,
+// a switch between the post's language versions, and newer / older posts in the same language.
+import Base from '../layouts/Base.astro';
+import 'katex/dist/katex.min.css';
+import '../styles/blog.css';
+import { render } from 'astro:content';
+import { fmtPostDate, LANG_LABEL, BLOG_UI, categoryLabel, authorInfo, HTML_LANG, indexUrl, postUrl } from '../lib/blog.js';
+interface Props { post: any; versions: any[]; newer?: any; older?: any; }
+const { post, versions, newer, older } = Astro.props;
+const { Content, headings } = await render(post);
+const d = post.data;
+const lang = d.lang === 'zh' ? 'zh' : 'en';
+const t = BLOG_UI[lang];
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const author = authorInfo(d.author);
+---
+<Base title={d.title} description={d.summary} lang={HTML_LANG[lang]} alternates={versions.map((v) => ({ lang: HTML_LANG[v.data.lang], href: postUrl(v) }))}>
+  <div class="reader">
+    <aside class="rd-side">
+      <div class="rd-sticky">
+        <a class="rd-back" href={indexUrl(lang)}>{t.allPosts}</a>
+        {toc.length > 1 && (
+          <nav aria-label={t.contents}>
+            <p class="rd-h">{t.contents}</p>
+            <div class="rd-toc" data-toc>
+              {toc.map((h) => <a class={`l${h.depth}`} href={`#${h.slug}`} data-id={h.slug}>{h.text}</a>)}
+            </div>
+          </nav>
+        )}
+      </div>
+    </aside>
+
+    <article class="rd-main">
+      <p class="rd-meta">
+        <time datetime={d.date.toISOString().slice(0, 10)}>{fmtPostDate(d.date, lang)}</time>
+        <span aria-hidden="true">·</span><span>{categoryLabel(d.category, lang)}</span>
+        {versions.length > 1 && (
+          <span class="lang-sw" role="group" aria-label={t.language}>
+            {versions.map((v) => v === post
+              ? <b aria-current="true">{LANG_LABEL[v.data.lang] || v.data.lang}</b>
+              : <a href={postUrl(v)} hreflang={HTML_LANG[v.data.lang]} lang={HTML_LANG[v.data.lang]}>{LANG_LABEL[v.data.lang] || v.data.lang}</a>)}
+          </span>
+        )}
+      </p>
+      <h1 class="rd-title">{d.title}</h1>
+      <p class="rd-dek">{d.summary}</p>
+      {author && (
+        <p class="rd-by">
+          {author.photo && <img src={author.photo} alt="" width="40" height="40" />}
+          <span><small>{t.by}</small>{author.href ? <a href={author.href} rel="noopener">{author.name}</a> : <b>{author.name}</b>}</span>
+        </p>
+      )}
+      {d.tags.length > 0 && <div class="rd-tags">{d.tags.map((tag) => <span class="chip">{tag}</span>)}</div>}
+      <div class="rd-body"><Content /></div>
+
+      {(newer || older) && (
+        <nav class="rd-pn" aria-label={t.morePosts}>
+          {newer ? <a class="rd-nav" href={postUrl(newer)}><small>← {t.newer}</small><b>{newer.data.title}</b></a> : <span></span>}
+          {older ? <a class="rd-nav" href={postUrl(older)}><small>{t.older} →</small><b>{older.data.title}</b></a> : <span></span>}
+        </nav>
+      )}
+    </article>
+    <div aria-hidden="true"></div>
+  </div>
+  <button class="to-top" type="button" aria-label={t.toTop} hidden data-top>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  </button>
+</Base>
+
+<script>
+  // the contents follow your place as you read (as in the JaYus reader)
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-toc] a')];
+  const targets = links.map((a) => document.getElementById(a.dataset.id!)).filter(Boolean) as HTMLElement[];
+  const top = document.querySelector<HTMLButtonElement>('[data-top]');
+  const onScroll = () => {
+    const y = scrollY + 140;
+    let cur = targets[0];
+    for (const h of targets) if (h.offsetTop <= y) cur = h;
+    links.forEach((a) => a.classList.toggle('on', a.dataset.id === cur?.id));
+    links.find((a) => a.classList.contains('on'))?.scrollIntoView({ block: 'nearest' });
+    if (top) top.hidden = scrollY < 900;
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+  top?.addEventListener('click', () => scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+</script>

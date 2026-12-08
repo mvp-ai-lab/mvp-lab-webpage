@@ -1,0 +1,122 @@
+---
+import Base from '../layouts/Base.astro';
+import { director, people, TEAM_GROUPS } from '../data/site.js';
+const work = [
+  ['Multimodal foundation models', 'for image, video, language, and multi-sensory understanding.'],
+  ['Open training recipes', 'and reproducible systems for large-scale MLLM research.'],
+  ['Long-video perception', 'with codec-aligned video modeling and temporal reasoning.'],
+  ['Real-time generation', 'through autoregressive video generation and world modeling.'],
+  ['Digital worlds and simulators', 'reconstructing real places as photoreal 3D worlds that serve as real-world simulators.'],
+  ['3D and embodied AI', 'covering scene understanding, visual-tactile perception and robotics-adjacent intelligence.'],
+  ['Infrastructure', 'for distributed training, evaluation, deployment, and fast research iteration.'],
+];
+---
+<Base title="About" description="MVP Lab (Multimodal, Virtual & Physical Intelligence) builds AI that perceives, creates, understands space, and acts in the physical world.">
+  <section class="intro">
+    <div class="wrap">
+      <p class="eyebrow reveal"><span class="dot"></span>About</p>
+      <h1 class="reveal">A lab for AI that meets the <em>physical&nbsp;world</em>.</h1>
+    </div>
+  </section>
+
+  <section class="section tight">
+    <div class="wrap split">
+      <h2 class="eyebrow reveal">Mission</h2>
+      <div class="prose">
+        <p class="statement reveal">MVP Lab, the lab for <em>Multimodal, Virtual &amp; Physical</em> Intelligence, builds AI that perceives, creates, understands space, and acts in the physical world.</p>
+        <p class="reveal">We build AI systems that can perceive, understand, generate, and act across images, video, language, audio, tactile signals, and embodied environments. Our work spans open multimodal model training, long-video understanding, real-time video generation, world modeling, 3D vision, and the infrastructure needed to train and evaluate these systems at scale.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tight">
+    <div class="wrap">
+      <h2 class="eyebrow reveal"><span class="dot"></span>What we work on</h2>
+      <ol class="work">
+        {work.map(([h, t], i) => (
+          <li class="reveal" style={`transition-delay:${i * 50}ms`}><span class="mono">0{i + 1}</span><h3>{h}</h3><p>{t}</p></li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <section class="section tight">
+    <div class="wrap split">
+      <h2 class="eyebrow reveal">How we work</h2>
+      <p class="statement reveal" style="font-size: clamp(26px, 3vw, 40px)">Strong ideas matter, <span class="dim">but so do scalable training pipelines, careful evaluation, readable code, and systems that can survive contact with real experiments.</span></p>
+    </div>
+  </section>
+
+  <section class="section tight" id="people">
+    <div class="wrap">
+      <h2 class="eyebrow reveal"><span class="dot"></span>People</h2>
+      <div class="director reveal">
+        <img class="avatar" src={director.photo} alt={`Portrait of ${director.name}`} width="160" height="160" loading="lazy" />
+        <div>
+          <p class="mono role">{director.role}</p>
+          <h3 class="dname"><a href={director.href} rel="noopener">{director.name}</a></h3>
+          <p class="t">{director.title}</p>
+          <p class="muted bio">{director.bio}</p>
+          <p class="plinks"><a class="chip" href={director.href} rel="noopener">Homepage ↗</a></p>
+        </div>
+      </div>
+      {TEAM_GROUPS.map((g) => (
+        <div class="group" style={`--accent: var(--a-${g.module})`}>
+          <div class="ghead reveal">
+            <p class="verb mono"><span class="dot" aria-hidden="true"></span>{g.verb}</p>
+            <h3><a href={`/research/${g.module}/`}>{g.label}</a></h3>
+          </div>
+          <ul class="team">
+            {people.filter((p) => p.module === g.module).map((p, i) => (
+              <li class="member reveal" style={`transition-delay:${(i % 4) * 60}ms`}>
+                <img src={p.photo} alt={`Portrait of ${p.name}`} width="112" height="112" loading="lazy" />
+                <h4>{p.links[0] ? <a href={p.links[0].href} rel="noopener">{p.name}</a> : p.name}</h4>
+                <p class="ptitle">{p.title}</p>
+                {p.focus && <p class="focus">{p.focus}</p>}
+                <p class="plinks">{p.links.map((l) => <a class="chip" href={l.href} rel="noopener">{l.label} ↗</a>)}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </section>
+</Base>
+
+<style>
+  .intro { padding: calc(var(--nav-h) + clamp(64px, 10vw, 140px)) 0 clamp(24px, 4vw, 48px); }
+  .intro h1 { max-width: 15ch; }
+  .prose p:not(.statement) { color: var(--ink-2); max-width: 62ch; margin: 28px 0 0; }
+  .work { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+  @media (max-width: 900px) { .work { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .work { grid-template-columns: minmax(0, 1fr); } }
+  .work li { padding: 28px 24px 28px 0; border-bottom: 1px solid var(--line); }
+  .work .mono { font-size: 12.5px; color: var(--muted); }
+  .work h3 { margin: 12px 0 6px; }
+  .work p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .director { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 32px; align-items: center; padding: 32px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); max-width: 860px; }
+  @media (max-width: 560px) { .director { grid-template-columns: minmax(0, 1fr); } }
+  .avatar { width: 160px; height: 160px; border-radius: 50%; object-fit: cover; background: var(--paper-2); }
+  .role { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; }
+  .dname { font-size: clamp(30px, 3.6vw, 42px); font-weight: 520; letter-spacing: -0.04em; line-height: 1.05; }
+  .dname a { text-decoration: none; }
+  .dname a:hover { text-decoration: underline; }
+  .t { margin: 8px 0 12px; font-weight: 500; }
+  .bio { margin: 0; max-width: 60ch; }
+  .plinks { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
+  .group { margin-top: clamp(40px, 5vw, 64px); padding-top: clamp(24px, 3vw, 32px); border-top: 1px solid var(--line); }
+  .ghead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 20px; }
+  .verb { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .verb .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .ghead h3 { font-size: clamp(22px, 2.2vw, 28px); font-weight: 540; letter-spacing: -.03em; line-height: 1.15; margin: 0; }
+  .ghead h3 a { text-decoration: none; } .ghead h3 a:hover { color: var(--accent); }
+  .team { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .member { display: flex; flex-direction: column; padding: 24px 22px 22px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); transition: border-color .25s, transform .35s cubic-bezier(.2,.7,.2,1); }
+  .member:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); transform: translateY(-3px); }
+  .member img { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; background: var(--paper-2); box-shadow: 0 0 0 3px var(--card), 0 0 0 4.5px color-mix(in srgb, var(--accent) 70%, transparent); }
+  .member h4 { margin: 20px 0 0; font-size: 21px; font-weight: 560; letter-spacing: -.03em; line-height: 1.15; }
+  .member h4 a { text-decoration: none; } .member h4 a:hover { text-decoration: underline; }
+  .ptitle { margin: 6px 0 0; font-size: 14.5px; font-weight: 500; color: var(--ink-2); }
+  .focus { margin: 6px 0 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
+  .member .plinks { margin-top: auto; padding-top: 16px; }
+</style>
