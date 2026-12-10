@@ -1,7 +1,7 @@
 ---
 import CompareVideo from './CompareVideo.astro';
 interface Props {
-  p: { title: string; tagline: string; venue?: string; summary: string; image?: string; imageAlt?: string; imageFit?: string; video?: string; poster?: string; mediaCaption?: string; compare?: { src: string; poster?: string; left: string; right: string }; stats: { value: string; label: string }[]; links: { label: string; href: string }[] };
+  p: { title: string; tagline: string; venue?: string; summary: string; image?: string; imageAlt?: string; imageFit?: string; video?: string; poster?: string; mediaCaption?: string; scene?: string; compare?: { src: string; poster?: string; left: string; right: string }; stats: { value: string; label: string }[]; links: { label: string; href: string }[] };
   accent: string;
   moduleTitle?: string;
   layout?: 'wide' | 'card';
@@ -24,6 +24,13 @@ const fit = p.imageFit === 'contain' && !logo;
 <article class={`pcard ${layout} reveal`} style={`--accent: var(--a-${accent})`}>
   {p.compare ? (
     <div class="media cmpwrap"><CompareVideo {...p.compare} caption={p.mediaCaption} /></div>
+  ) : p.scene ? (
+    <figure class="media scene" data-card-scene={p.scene}>
+      {p.image && <img src={p.image} alt={p.imageAlt || p.title} loading="lazy" />}
+      <div class="cv" data-cv aria-hidden="true"></div>
+      <div class="tags mono" data-tags aria-hidden="true"></div>
+      <figcaption class="mono"><span class="pip" aria-hidden="true"></span><span data-step></span></figcaption>
+    </figure>
   ) : p.video ? (
     <figure class="media video">
       <video src={p.video} poster={p.poster} muted loop playsinline preload="none" aria-label={p.mediaCaption || p.title} data-autoplay></video>
@@ -74,14 +81,34 @@ const fit = p.imageFit === 'contain' && !logo;
     }
   }, { threshold: 0.25 });
   document.querySelectorAll<HTMLVideoElement>('video[data-autoplay]').forEach((v) => io.observe(v));
+
+  // particle scenes: built the first time a card comes on screen, running only while it is there.
+  // Without WebGL 2, or with reduced motion, the card keeps its image.
+  const webgl = (() => { try { return Boolean(document.createElement('canvas').getContext('webgl2')); } catch { return false; } })();
+  if (webgl && !still) {
+    const live = new WeakMap<Element, Promise<any>>();
+    const sio = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const el = e.target as HTMLElement;
+        if (e.isIntersecting && !live.has(el)) {
+          live.set(el, import('../scripts/card-scenes.js').then((m) => m.mount(el, el.dataset.cardScene)).then((s) => { el.classList.add('live'); return s; }).catch((err) => { console.warn('card scene:', err); return null; }));
+        }
+        live.get(el)?.then((s) => { if (!s) return; if (e.isIntersecting) s.start(); else s.stop(); });
+      }
+    }, { threshold: 0.2 });
+    document.querySelectorAll<HTMLElement>('[data-card-scene]').forEach((el) => sio.observe(el));
+  }
 </script>
 
 <style>
   .pcard { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
-  .pcard.wide { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  /* the picture is as wide as one column of the two-up grid below it (.grid.g2), so their edges line up */
+  .pcard.wide { display: grid; grid-template-columns: calc(50% - clamp(16px, 2vw, 28px) / 2) minmax(0, 1fr); }
   @media (max-width: 860px) { .pcard.wide { grid-template-columns: minmax(0, 1fr); } }
   .media { aspect-ratio: 16 / 10; background: var(--paper-2); overflow: hidden; }
   .wide .media { aspect-ratio: auto; min-height: 320px; }
+  /* beside the text the picture is a rounded panel of its own, like the cards under it */
+  @media (min-width: 861px) { .wide .media.scene { border-radius: var(--radius); } }
   .media img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
   .media.logo { display: grid; place-items: center; background: radial-gradient(120% 120% at 30% 20%, color-mix(in srgb, var(--accent) 12%, var(--card)), var(--paper-2)); }
   .media.logo img { width: 30%; max-width: 180px; height: auto; object-fit: contain; }
@@ -90,6 +117,30 @@ const fit = p.imageFit === 'contain' && !logo;
   .media.video figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 14px 10px; font-size: 11.5px; line-height: 1.4; color: #e6e8ee; background: linear-gradient(0deg, rgba(7,8,11,.82), rgba(7,8,11,0)); }
   .wide .media.video { min-height: 0; aspect-ratio: auto; display: flex; align-items: center; }
   .wide .media.video video { height: auto; }
+  .media.scene { position: relative; margin: 0; background: radial-gradient(90% 80% at 50% 42%, #0e1330 0%, #080a14 55%, #07080b 100%); }
+  .media.scene img { position: absolute; inset: 0; transition: opacity .8s ease; }
+  .media.scene.live img { opacity: 0; }
+  .pcard:hover .media.scene img { transform: none; }
+  .media.scene .cv { position: absolute; inset: 0; opacity: 0; transition: opacity .8s ease; }
+  .media.scene.live .cv { opacity: 1; }
+  .media.scene .cv :global(canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .media.scene .tags { position: absolute; inset: 0; opacity: 0; transition: opacity .8s ease; pointer-events: none; }
+  .media.scene.live .tags { opacity: 1; }
+  .media.scene .tags :global(span) { position: absolute; transform: translate(-50%, 6px); white-space: nowrap; font-size: 10px; letter-spacing: .05em; color: rgba(238,240,244,.85); text-shadow: 0 1px 8px rgba(7,8,11,.95); transition: opacity .5s; }
+  .media.scene .tags :global(span[data-above]) { transform: translate(-50%, calc(-100% - 6px)); }
+  .media.scene .tags :global(span[data-left]) { transform: translate(0, 6px); }
+  .media.scene .tags :global(span[data-left][data-above]) { transform: translate(0, calc(-100% - 6px)); }
+  .media.scene .tags :global(span.hl) { color: #6fe3da; }
+  .media.scene .tags :global(span.up) { text-transform: uppercase; letter-spacing: .1em; }
+  .media.scene figcaption { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 22px 16px 12px; font-size: 11.5px; line-height: 1.4; letter-spacing: .03em; color: #e6e8ee; background: linear-gradient(0deg, rgba(7,8,11,.82), rgba(7,8,11,0)); opacity: 0; transition: opacity .8s ease; }
+  .media.scene.live figcaption { opacity: 1; }
+  .media.scene .pip { width: 6px; height: 6px; border-radius: 50%; background: #5fe0d6; flex: none; }
+  /* phones: a square picture, so the animation and its labels have room */
+  @media (max-width: 640px) {
+    .media.scene, .wide .media.scene { aspect-ratio: 1 / 1; min-height: 0; }
+    .media.scene .tags :global(span) { font-size: 8.5px; }
+    .media.scene figcaption { font-size: 10.5px; padding: 18px 12px 10px; }
+  }
   .media.cmpwrap { aspect-ratio: auto; background: var(--card); }
   .wide .media.cmpwrap { min-height: 0; display: flex; flex-direction: column; justify-content: center; background: #07080b; }
   .wide .media.cmpwrap :global(figcaption) { color: #a3a8b4; padding-bottom: 12px; }
@@ -99,6 +150,8 @@ const fit = p.imageFit === 'contain' && !logo;
   .pcard:hover .media img { transform: scale(1.03); }
   .body { padding: 24px 26px 26px; display: flex; flex-direction: column; flex: 1; }
   .wide .body { padding: clamp(24px, 3.5vw, 44px); }
+  /* beside the picture, the text starts where the text of the right-hand card below starts: one grid gap, that card's border and its padding */
+  @media (min-width: 861px) { .wide .body { padding-left: calc(clamp(16px, 2vw, 28px) + 27px); } }
   .meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 14px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
   .mod { display: inline-flex; align-items: center; gap: 7px; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }

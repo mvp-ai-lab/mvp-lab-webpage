@@ -1,0 +1,383 @@
+---
+// The "multimodal perception" scene of the home hero: a layer inside SplatStage (slot="layers") that takes
+// turns with the live 3D world. The particles are drawn by src/scripts/codec-stage.js; the labels here are HTML.
+//
+// Numbers shown are the published ones for LLaVA-OneVision-2 (README and project page): a 54-token budget
+// covering 18 frames instead of 6, and jump-rope counting mAP 0.894 with codec patches vs 0.116 with 128
+// uniform frames.
+---
+<div class="codec" data-codec aria-hidden="true">
+  <div class="view" data-codec-view></div>
+  <div class="view" data-engine-view></div>
+  <div class="labels e">
+    <div class="etitle">
+      <p class="ename">MVP Engine</p>
+      <p class="esub mono">swap the recipe · the core stays</p>
+      <p class="emob mono">lightweight<br />for agents</p>
+      <p class="agent mono">a coding agent reads skills/ · edits recipes/ only</p>
+    </div>
+    {['TokenNormedLossKit', 'MLLMDataKit', 'OptimKit', 'MFUKit', 'MLLMModelKit'].map((k) => <p class="kit mono" data-kit>{k}</p>)}
+    <p class="kit more mono" data-kit>+ add your kit</p>
+    <p class="in core mono" data-engine-core>mvp_engine/</p>
+    <p class="in rec mono" data-engine-recipe>recipes/ · text</p>
+    <p class="erec mono" data-engine-rec><b>recipes/</b><span data-engine-rec-text>text</span></p>
+    <p class="eaxis mono"><span data-on="start">loss</span><span class="ck" data-on="mark">checkpoints · resumable</span><span data-on="end">step →</span></p>
+  </div>
+  <div class="labels c">
+    <div class="side">
+      <p class="count"><span class="num" data-codec-frames>6</span><span class="unit mono">frames<br />per 54 tokens</span></p>
+      <p class="claim">Same budget. <em>More time.</em></p>
+    </div>
+    <p class="note i mono"><b>I-frame</b>kept whole</p>
+    <p class="note p mono"><b>P-frames</b>only what moved</p>
+    <p class="axis mono"><span class="ai">I-frame</span><span class="ap">P-frames</span><span>time →</span></p>
+    <p class="answer mono"><span class="who">LLaVA-OneVision-2</span><span data-codec-typed></span><span class="caret"></span></p>
+  </div>
+</div>
+<!-- the hero opens on the 3D world or on the perception scene, at random (MVP Engine always follows perception).
+     For perception, mark the stage before first paint, so the 3D poster does not flash -->
+<script is:inline>
+  (() => {
+    const layer = document.currentScript.previousElementSibling;
+    const root = layer && layer.closest('[data-splat-stage]');
+    if (!root) return;
+    root.dataset.first = Math.random() < 0.5 ? 'world' : 'codec';
+    if (root.dataset.first === 'codec' && matchMedia('(min-width: 340px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) root.dataset.scene = 'codec';
+  })();
+</script>
+
+<script>
+  type Scene = 'codec' | 'engine' | 'world';
+  const WORLD_MS = 18000;        // how long the 3D world stays before the perception scene takes over
+  const STEP: Record<Scene, Record<string, string>> = {
+    codec: {
+      assemble: 'a video frame, as dots', unroll: '01 unroll the video through time', select: '02 first frame whole, then only what moved',
+      stream: '03 stream them as tokens, in time order', answer: '04 answer', disperse: 'LLaVA-OneVision-2',
+    },
+    engine: {
+      core: '01 a small, stable core: the training loop', kits: '02 kits: callable APIs, an open set', recipe: '03 the experiment lives in a recipe',
+      swap: '04 swap the recipe: text → vision + text', train: '05 train: loss, logs, checkpoints', disperse: 'MVP Engine',
+    },
+    world: {},
+  };
+  const TITLE: Record<string, string> = { codec: 'Codec-aligned video tokens', engine: 'MVP Engine' };
+  const ANSWER = 'Counting jump-rope repetitions: mAP 0.894 with codec patches · 0.116 with 128 uniform frames';
+
+  for (const layer of document.querySelectorAll<HTMLElement>('[data-codec]')) {
+    const root = layer.closest<HTMLElement>('[data-splat-stage]');
+    if (!root) continue;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const wide = matchMedia('(min-width: 340px)');
+    const webgl = (() => { try { return Boolean(document.createElement('canvas').getContext('webgl2')); } catch { return false; } })();
+    if (reduced || root.dataset.static || !wide.matches || !webgl || (navigator as any).connection?.saveData) { delete root.dataset.scene; continue; }
+
+    const framesEl = layer.querySelector<HTMLElement>('[data-codec-frames]')!;
+    const typed = layer.querySelector<HTMLElement>('[data-codec-typed]')!;
+    const recipeEl = layer.querySelector<HTMLElement>('[data-engine-recipe]')!;
+    const recEl = layer.querySelector<HTMLElement>('[data-engine-rec]')!;
+    const recText = layer.querySelector<HTMLElement>('[data-engine-rec-text]')!;
+    const coreEl = layer.querySelector<HTMLElement>('[data-engine-core]')!;
+    const kitEls = [...layer.querySelectorAll<HTMLElement>('[data-kit]')];
+    const picker = root.querySelector<HTMLElement>('[data-scene-picker]');
+    const captionLabel = root.querySelector<HTMLElement>('[data-caption] > span:nth-of-type(2)');
+    const captionScene = root.querySelector<HTMLElement>('[data-caption-scene]');
+    const worldCaption = [captionLabel?.textContent || '', captionScene?.textContent || ''];
+
+    const stages: Record<string, any> = {};
+    const loading: Record<string, Promise<any> | null> = {};
+    let scene: Scene = 'world';   // what is on stage; the hero opens by switching to 'codec'
+    let worldSince = 0;
+    let answerAt = 0;
+
+    const setProgress = (p: number) => picker?.style.setProperty('--p', String(Math.min(1, Math.max(0, p))));
+    const mark = () => {
+      root.dataset.scene = scene;
+      picker?.querySelectorAll<HTMLButtonElement>('[data-scene-go]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sceneGo === scene)));
+      if (captionLabel && captionScene) {
+        captionLabel.textContent = TITLE[scene] ?? worldCaption[0];
+        captionScene.textContent = scene === 'world' ? worldCaption[1] : Object.values(STEP[scene])[0];
+      }
+    };
+    // wide stages: the picture stands to the right of the headline; tall ones: above it. Both are laid out
+    // around where the hero's text really is, so they hold at any window size.
+    const copy = root.querySelector<HTMLElement>('.hero');
+    const clampTo = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+    const place = () => {
+      const W = root.clientWidth, H = root.clientHeight, box = root.getBoundingClientRect();
+      const tall = W / H < 1.3;
+      layer.dataset.layout = tall ? 'stack' : 'side';
+      const nav = 64 / H;
+      const first = copy?.firstElementChild?.getBoundingClientRect();
+      const textTop = first ? (first.top - box.top) / H : 0.5;
+      let x0: number, x1: number, y: number, out;
+      if (tall) {
+        // the token line sits just above the text, the picture fills what is left under the navigation
+        x0 = 0.08; x1 = 0.92; y = clampTo(textTop - 58 / H, 0.2, 0.62);
+        const top = nav + 14 / H, room = Math.max(0.08, y - 40 / H - top);
+        const zoom = clampTo((room * 0.92) / 0.655, 0.24, 0.85);       // the jumper with the rope overhead is 0.655 × zoom tall
+        const cy = top + room * 0.04 + 0.38 * zoom;
+        out = {
+          codec: { center: [0.76, cy], rail: [x0, x1, y], span: [0.76, 0.08], zoom, depth: 2.1, hold: W < 700 ? 2.5 : 0, ...(W < 700 ? { grid: [76, 152] } : {}) },
+          engine: { center: [W < 700 ? 0.72 : 0.6, top + room * 0.5], radius: [room * 0.3, 0.16], rail: [x0, x1, y], curve: [x0, x1, 0.05] },
+        };
+      } else {
+        // the token line runs beside the buttons, clear of the text at its height
+        const right = Math.max(0, ...[...(copy?.querySelectorAll<HTMLElement>('.lede, a') ?? [])].map((el) => el.getBoundingClientRect().right - box.left));
+        x0 = clampTo(right / W + 0.04, 0.46, 0.62); x1 = 0.95; y = 0.8;
+        out = {
+          codec: { center: [0.80, 0.42], rail: [x0, x1, y], span: [0.8, 0.07], zoom: 1, depth: 2.4, hold: 0 },
+          engine: { center: [0.845, 0.42], radius: [0.18, 0.1], rail: [x0, x1, y], curve: [0.06, 0.95, 0.64] },
+        };
+      }
+      // the HTML labels follow the token line: the I-frame's run is 4.5 % of the stage wide and the P-frame line
+      // starts 1.5 % after it (codec-stage.js), so the second label starts 6 % in
+      layer.style.setProperty('--rail-x', `${(x0 * 100).toFixed(2)}%`);
+      layer.style.setProperty('--rail-y', `${(y * 100).toFixed(2)}%`);
+      layer.style.setProperty('--ai', `${(6 / (x1 - x0)).toFixed(3)}%`);
+      return out;
+    };
+    const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
+
+    const build: Record<string, () => Promise<any>> = {
+      codec: async () => {
+        const { CodecStage, PHASES } = await import('../scripts/codec-stage.js');
+        const stage = new CodecStage(layer.querySelector<HTMLElement>('[data-codec-view]')!, place().codec);
+        new ResizeObserver(() => stage.setPlacement(place().codec)).observe(root);
+        stage.addEventListener('phase', (e: any) => {
+          layer.dataset.phase = e.detail.name;
+          if (scene === 'codec' && captionScene) captionScene.textContent = STEP.codec[e.detail.name];
+          if (e.detail.name === 'answer') answerAt = PHASES.find((p: any) => p.name === 'answer').at;
+          if (e.detail.name === 'assemble') typed.textContent = '';
+          if (e.detail.name === 'stream') load('engine');   // the next scene, ahead of its turn
+        });
+        stage.addEventListener('tick', (e: any) => {
+          const { t, loop, frames } = e.detail;
+          framesEl.textContent = String(frames);
+          if (layer.dataset.phase === 'answer') typed.textContent = ANSWER.slice(0, Math.round((t - answerAt) * 46));
+          if (scene === 'codec') setProgress(t / loop);
+        });
+        // the engine scene opens on the token line this one ends with
+        stage.addEventListener('loop', () => {
+          if (scene !== 'codec') return;
+          if (stages.engine) { stage.stop(); show('engine'); }
+          else if (root.classList.contains('ready')) show('world');
+        });
+        return stage;
+      },
+      engine: async () => {
+        const { EngineStage } = await import('../scripts/engine-stage.js');
+        const stage = new EngineStage(layer.querySelector<HTMLElement>('[data-engine-view]')!, place().engine);
+        new ResizeObserver(() => stage.setPlacement(place().engine)).observe(root);
+        stage.addEventListener('layout', (e: any) => {
+          const { kits, core, recipe, curve, ring } = e.detail;
+          recEl.style.right = pct(1 - ring.left); recEl.style.top = pct(ring.y);
+          // the one checkpoint label hangs just under the last ring
+          layer.style.setProperty('--ck', `${(curve.markR * layer.clientHeight + 10).toFixed(1)}px`);
+          layer.querySelectorAll<HTMLElement>('[data-on]').forEach((el) => {
+            const at = curve[el.dataset.on!];
+            el.style.left = pct(at.x); el.style.top = pct(at.y);
+          });
+          kits.forEach((k: any, i: number) => {
+            const el = kitEls[i];
+            if (!el) return;
+            el.style.left = pct(k.x); el.style.top = pct(k.y);
+            el.dataset.align = k.align; el.dataset.above = String(k.above);
+          });
+          coreEl.style.left = pct(core.x); coreEl.style.top = pct(core.y);
+          recipeEl.style.left = pct(recipe.x); recipeEl.style.top = pct(recipe.y);
+        });
+        stage.addEventListener('phase', (e: any) => {
+          layer.dataset.ephase = e.detail.name;
+          if (scene === 'engine' && captionScene) captionScene.textContent = STEP.engine[e.detail.name];
+          if (e.detail.name === 'core') { recipeEl.textContent = 'recipes/ · text'; recText.textContent = 'text'; }
+        });
+        stage.addEventListener('tick', (e: any) => {
+          const { t, loop } = e.detail;
+          if (layer.dataset.ephase === 'swap' && t > 7.0) { recipeEl.textContent = 'recipes/ · vision + text'; recText.textContent = 'vision + text'; }
+          if (scene === 'engine') setProgress(t / loop);
+        });
+        // hand over to the 3D world once it has its first picture; until then, back to the start
+        stage.addEventListener('loop', () => { if (scene === 'engine') show(root.classList.contains('ready') ? 'world' : 'codec'); });
+        return stage;
+      },
+    };
+    const load = (name: string) => loading[name] ??= build[name]()
+      .then(async (stage) => { await stage.init(); stages[name] = stage; return stage; })
+      .catch((err) => { console.warn(`${name} stage:`, err); loading[name] = null; return null; });
+
+    const show = async (next: Scene) => {
+      const splat = (root as any).splat;
+      if (next === scene) return;
+      if (next === 'world') {
+        scene = 'world'; mark(); setProgress(0);
+        Object.values(stages).forEach((s) => s.stop());
+        splat?.setHeld(false);
+        worldSince = performance.now();
+        return;
+      }
+      const stage = await load(next);
+      if (!stage) { worldSince = performance.now(); if (scene !== 'world' && root.classList.contains('ready')) show('world'); return; }
+      scene = next; mark(); setProgress(0);
+      stage.start();
+      // after the cross-fade, nothing else renders
+      setTimeout(() => {
+        for (const [name, s] of Object.entries(stages)) if (name !== scene) s.stop();
+        if (scene !== 'world') splat?.setHeld(true);
+      }, 900);
+    };
+
+    if (picker) picker.hidden = false;
+    picker?.querySelectorAll<HTMLButtonElement>('[data-scene-go]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.sceneGo === 'world' && !root.classList.contains('ready')) return;   // still loading
+      show(b.dataset.sceneGo as Scene);
+    }));
+    // the 3D world loads behind these scenes and waits, without rendering, for its turn
+    const hold = () => { if (scene !== 'world') (root as any).splat?.setHeld(true); };
+    if (root.classList.contains('ready')) hold();
+    else root.addEventListener('stage-ready', hold, { once: true });
+
+    if (root.dataset.first === 'world') {
+      // open on the 3D world: its turn is counted from when it has its first picture, and the perception scene
+      // loads meanwhile. If the world never arrives, perception takes over
+      mark(); worldSince = performance.now();
+      load('codec');
+      setTimeout(() => { if (scene === 'world' && !root.classList.contains('ready')) show('codec'); }, 10000);
+    } else {
+      // open on the perception scene
+      show('codec').then(() => { if (scene !== 'codec') { delete root.dataset.scene; mark(); } });
+    }
+
+    const tick = () => {
+      requestAnimationFrame(tick);
+      if (scene !== 'world' || document.hidden) { if (document.hidden) worldSince = performance.now(); return; }
+      if (!root.classList.contains('ready')) { worldSince = performance.now(); return; }   // still loading: its turn has not started
+      // someone exploring the 3D world keeps it
+      if (root.dataset.mode === 'explore' || (root as any).splat?.dragging) { worldSince = performance.now(); setProgress(0); return; }
+      const p = (performance.now() - worldSince) / WORLD_MS;
+      setProgress(p);
+      if (p >= 1 && wide.matches) show('codec');
+    };
+    requestAnimationFrame(tick);
+  }
+</script>
+
+<style>
+  .codec { position: absolute; inset: 0; z-index: 0; opacity: 0; visibility: hidden; transition: opacity .9s ease, visibility 0s .9s; pointer-events: none;
+    background: radial-gradient(80% 70% at 72% 44%, #0e1330 0%, #080a14 50%, var(--stage) 100%); }
+  .codec[data-layout='stack'] { background: radial-gradient(90% 50% at 50% 25%, #0e1330 0%, #080a14 55%, var(--stage) 100%); }
+  :global(:is([data-scene='codec'], [data-scene='engine'])) > .codec { opacity: 1; visibility: visible; transition: opacity .9s ease, visibility 0s; }
+  :global(:is([data-scene='codec'], [data-scene='engine'])) > :global(.viewport) { opacity: 0; transition: opacity .9s ease; }
+  :global([data-scene='world']) > :global(.viewport) { transition: opacity .9s ease; }
+  :global(:is([data-scene='codec'], [data-scene='engine'])) :global(.modes) { display: none; }
+  .view { position: absolute; inset: 0; transition: opacity .8s ease; }
+  /* the two particle scenes share this layer and cross-fade */
+  .view[data-engine-view], :global([data-scene='engine']) .view[data-codec-view] { opacity: 0; }
+  :global([data-scene='engine']) .view[data-engine-view] { opacity: 1; }
+  .labels { transition: opacity .5s; }
+  :global([data-scene='engine']) .labels.c, :global(:not([data-scene='engine'])) > .codec .labels.e { opacity: 0; }
+  .view :global(.codec-canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .labels { position: absolute; inset: 0; color: var(--stage-ink); }
+  .labels p { margin: 0; }
+  .side { position: absolute; right: max(5vw, 28px); top: calc(var(--nav-h, 64px) + 34px); display: grid; gap: 12px; justify-items: end; text-align: right; opacity: 0; transform: translateY(8px); transition: opacity .7s, transform .7s; text-shadow: 0 1px 14px rgba(7,8,11,.9); padding: 18px 22px 20px 34px; margin: -18px -22px 0 0; border-radius: 18px; background: radial-gradient(120% 120% at 70% 40%, rgba(7,8,11,.78) 0%, rgba(7,8,11,.55) 55%, rgba(7,8,11,0) 100%); }
+  .count { display: flex; align-items: flex-end; gap: 12px; }
+  .num { font-family: var(--f-display); font-weight: 520; font-size: clamp(56px, 6vw, 96px); line-height: .82; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; padding-right: .07em; background: var(--em-stage); -webkit-background-clip: text; background-clip: text; color: transparent; }   /* the padding gives back what the tight tracking takes after the last digit */
+  .unit { font-size: 11px; line-height: 1.35; letter-spacing: .08em; text-transform: uppercase; color: rgba(238,240,244,.8); text-align: left; padding-bottom: 4px; }
+  .claim { font-family: var(--f-display); font-size: clamp(17px, 1.5vw, 22px); letter-spacing: -0.02em; color: rgba(238,240,244,.9); }
+  .claim em { font-style: normal; background: var(--em-stage); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  /* the engine scene: a title in the clear area above the headline, and labels placed by engine-stage.js */
+  .etitle { position: absolute; left: 46%; top: calc(var(--nav-h, 64px) + 30px); display: grid; gap: 3px; padding-left: 14px; border-left: 2px solid #4fb4ee; opacity: 0; transform: translateY(8px); transition: opacity .7s, transform .7s; text-shadow: 0 1px 12px rgba(7,8,11,.95); }
+  .ename { font-family: var(--f-display); font-weight: 560; font-size: 22px; line-height: 1.45; letter-spacing: -0.01em; width: fit-content; background: var(--em-stage); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+  /* the same label style as the I-frame / P-frames notes of the codec scene, so it does not outweigh the headline */
+  .esub { font-size: 13px; line-height: 1.45; letter-spacing: .05em; text-transform: uppercase; color: rgba(238,240,244,.85); }
+  .emob { display: none; font-size: 9.5px; line-height: 1.5; letter-spacing: .05em; text-transform: uppercase; color: rgba(238,240,244,.85); }
+  .agent { font-size: 13px; line-height: 1.45; letter-spacing: .05em; text-transform: uppercase; color: rgba(238,240,244,.6); opacity: 0; transition: opacity .7s; }
+  .kit { position: absolute; font-size: 10.5px; letter-spacing: .04em; white-space: nowrap; color: rgba(238,240,244,.86); opacity: 0; transition: opacity .6s; transform: translate(0, 7px); text-shadow: 0 1px 8px rgba(7,8,11,.95); }
+  .kit[data-above='true'] { transform: translate(0, calc(-100% - 7px)); }
+  .kit[data-align='center'] { transform: translate(-50%, 7px); }
+  .kit[data-align='center'][data-above='true'] { transform: translate(-50%, calc(-100% - 7px)); }
+  .in { position: absolute; transform: translate(-50%, -50%); font-size: 10.5px; letter-spacing: .05em; white-space: nowrap; opacity: 0; transition: opacity .6s; text-shadow: 0 1px 8px rgba(7,8,11,.95); }
+  .in.core { color: rgba(238,240,244,.9); }
+  .in.rec { color: #6aa8f5; }
+  /* labels that sit on the loss curve, placed by engine-stage.js */
+  .eaxis { position: absolute; inset: 0; font-size: 14px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: #b9d6ff; opacity: 0; transition: opacity .6s; text-shadow: 0 1px 10px rgba(7,8,11,.95); }
+  .eaxis span { position: absolute; white-space: nowrap; }
+  .eaxis [data-on='start'] { transform: translate(2.4vw, -130%); font-size: 18px; }
+  .eaxis [data-on='mark'] { transform: translate(-50%, var(--ck, 2.6vh)); color: #fff; }
+  .eaxis [data-on='end'] { transform: translate(-100%, 2.6vh); }
+  .codec:is([data-ephase='core'], [data-ephase='kits'], [data-ephase='recipe'], [data-ephase='swap'], [data-ephase='train']) .etitle { opacity: 1; transform: none; }
+  .codec:is([data-ephase='swap'], [data-ephase='train']) .agent { opacity: 1; }
+  .codec:is([data-ephase='kits'], [data-ephase='recipe'], [data-ephase='swap'], [data-ephase='train']) :is(.kit, .in.core) { opacity: 1; }
+  .kit.more { color: #6fe3da; }
+  .codec:is([data-ephase='recipe'], [data-ephase='swap'], [data-ephase='train']) .in.rec { opacity: 1; }
+  .codec[data-ephase='train'] .eaxis { opacity: 1; }
+  .codec[data-layout='stack'] .etitle { left: 8%; right: auto; bottom: auto; top: calc(var(--nav-h, 64px) + 18px); }
+  /* tall stages: what the recipe holds, written in the free space left of the ring */
+  .erec { display: none; position: absolute; transform: translate(-22px, -50%); padding-left: 12px; border-left: 2px solid #4fb4ee; font-size: 11px; line-height: 1.45; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; color: rgba(238,240,244,.85); opacity: 0; transition: opacity .6s; text-shadow: 0 1px 10px rgba(7,8,11,.95); }
+  .erec b { display: block; width: fit-content; font-family: var(--f-display); font-weight: 560; font-size: 18px; letter-spacing: -0.01em; text-transform: none; background: var(--em-stage); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+  .codec[data-layout='stack'] .erec { display: block; }
+  .codec:is([data-ephase='recipe'], [data-ephase='swap'], [data-ephase='train']) .erec { opacity: 1; }
+  .codec[data-layout='stack'] .ename { font-size: 18px; }
+  .codec[data-layout='stack'] .esub { font-size: 10.5px; }
+  .codec[data-layout='stack'] :is(.agent, .in) { display: none; }
+  .codec[data-layout='stack'] .eaxis { display: block; font-size: 10px; }
+  .codec[data-layout='stack'] .eaxis [data-on='start'] { transform: translate(14px, -150%); font-size: 12px; }
+  .codec[data-layout='stack'] .eaxis [data-on='end'] { transform: translate(-100%, 15px); }
+  .codec[data-layout='stack'] .kit { font-size: 9px; }
+  @media (max-width: 1400px) { .agent { display: none; } }   /* it would run into the kit names */
+  @media (max-width: 1100px) { .etitle { left: auto; right: 5%; top: auto; bottom: 20%; } .eaxis { display: none; } }
+
+  /* what the two kinds of frame keep: beside the full first frame, and above the sparse ones trailing behind it */
+  .note { position: absolute; font-size: 13px; line-height: 1.45; letter-spacing: .05em; text-transform: uppercase; color: rgba(238,240,244,.85); opacity: 0; transition: opacity .7s; text-shadow: 0 1px 12px rgba(7,8,11,.95); padding-left: 14px; }
+  .note b { display: block; font-family: var(--f-display); font-weight: 560; font-size: 22px; letter-spacing: -0.01em; text-transform: none; width: fit-content; background: var(--em-stage); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+  .note.i { left: 73%; top: 73%; border-left: 2px solid #4fb4ee; }
+  .note.p { left: 30%; top: calc(var(--nav-h, 64px) + 26px); border-left: 2px solid #4fb4ee; }
+  .codec[data-phase='select'] .note { opacity: 1; }
+  @media (max-width: 1100px) { .note { display: none; } }
+  /* tall stages: the frames trail to the left of the jumper, so P-frames goes over them and I-frame under the first frame */
+  .codec[data-layout='stack'] .note { display: block; font-size: 10.5px; padding-left: 12px; }
+  .codec[data-layout='stack'] .note b { font-size: 18px; }
+  .codec[data-layout='stack'] .note.p { left: 8%; top: calc(var(--nav-h, 64px) + 18px); }
+  .codec[data-layout='stack'] .note.i { left: 70%; top: calc(var(--rail-y) - 36px); }
+
+  /* the time axis the tokens line up on (codec-stage.js `rail`) */
+  .axis { position: absolute; left: var(--rail-x, 46%); right: 5%; top: calc(var(--rail-y, 80%) + 6.5vh); white-space: nowrap; display: flex; gap: 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--stage-muted); opacity: 0; transition: opacity .6s; }
+  .axis .ai { width: var(--ai, 12.245%); flex: none; color: #6aa8f5; }
+  .axis .ap { flex: 1; color: #6aa8f5; }
+  .answer { position: absolute; right: 5%; bottom: calc(20% + 7vh); width: min(46ch, 42vw); font-size: 13px; line-height: 1.5; padding: 10px 14px; border-radius: 10px;
+    background: rgba(7,8,11,.72); border: 1px solid rgba(238,240,244,.14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); opacity: 0; transform: translateY(6px); transition: opacity .5s, transform .5s; }
+  .who { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--m-teal); margin-bottom: 3px; }
+  .caret { display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--stage-ink); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  .codec[data-layout='stack'] .axis { right: 8%; top: calc(var(--rail-y) + 20px); font-size: 10.5px; }
+  .codec[data-layout='stack'] .axis .ai { min-width: max-content; padding-right: 12px; }
+  .codec[data-layout='stack'] .answer { right: 8%; bottom: auto; top: calc(var(--rail-y) - 128px); width: min(44ch, 70vw); font-size: 12px; }
+  .codec[data-layout='stack'] .num { font-size: 44px; }
+  .codec[data-layout='stack'] .side { top: calc(var(--nav-h, 64px) + 22px); gap: 6px; padding: 12px 16px 14px 24px; }
+  .codec[data-layout='stack'] .claim { font-size: 15px; }
+  .codec[data-layout='stack'] .unit { font-size: 9.5px; }
+
+  .codec:is([data-phase='select'], [data-phase='stream'], [data-phase='answer']) .side { opacity: 1; transform: none; }
+  .codec:is([data-phase='stream'], [data-phase='answer']) .axis { opacity: 1; }
+  .codec[data-phase='answer'] .answer { opacity: 1; transform: none; }
+  /* phones: the picture has only a strip above the headline, so the counter shrinks and the two notes go
+     (the I-frame / P-frames labels still come with the token line) */
+  @media (max-width: 699px) {
+    .codec[data-layout='stack'] .note { display: none; }
+    .codec[data-layout='stack'] .side { top: calc(var(--nav-h, 64px) + 6px); padding: 8px 12px 8px 14px; }
+    .codec[data-layout='stack'] .claim { display: none; }
+    .codec[data-layout='stack'] .num { font-size: 30px; }
+    .codec[data-layout='stack'][data-phase='answer'] .side { opacity: 0; }
+    /* the engine's ring is too small here for its kit names: keep the title, the recipe note left of the ring and the curve's labels */
+    .codec[data-layout='stack'] :is(.esub, .kit) { display: none; }
+    .codec[data-layout='stack'] .emob { display: block; }
+    .codec[data-layout='stack'] .erec { transform: translate(-14px, -38%); padding-left: 9px; font-size: 9.5px; }
+    .codec[data-layout='stack'] .erec b { font-size: 14px; }
+    .codec[data-layout='stack'] .etitle { left: 6%; top: calc(var(--nav-h, 64px) + 8px); }
+    .codec[data-layout='stack'] .eaxis [data-on='end'] { display: none; }
+    .codec[data-layout='stack'] .eaxis [data-on='start'] { transform: translate(4px, -170%); font-size: 10.5px; }
+    .codec[data-layout='stack'] .answer { top: calc(var(--nav-h, 64px) + 10px); width: auto; left: 8%; right: 8%; font-size: 11px; }
+  }
+</style>

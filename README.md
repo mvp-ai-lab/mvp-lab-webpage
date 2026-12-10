@@ -1,6 +1,7 @@
 # MVP Lab website
 
-Static site (Astro) for MVP Lab, with live 3D Gaussian splatting on the home page and the Spatial AI page.
+Static site (Astro) for MVP Lab, with live 3D Gaussian splatting on the home page and the Spatial AI page, and
+live particle scenes for the Multimodal work on the home hero and the Multimodal AI page.
 
 ```bash
 npm install
@@ -34,6 +35,7 @@ Requires Node.js 20 or newer. See **Deploying** below for putting it online.
 | Team (photo, direction, title, links) | `src/data/site.js` → `director`, `people` (shown on About in the order listed, grouped by `TEAM_GROUPS`); portraits in `public/images/people/` (square WebP, 320 px) |
 | Blog posts | `src/content/blog/<slug>.md`, figures in `public/blog/<slug>/` (see **Blog** below) |
 | Project videos | `video` / `poster` / `mediaCaption` on a project in the module's Markdown; files in `public/media/projects/` (muted MP4 loops, ≤ ~5 MB) |
+| An animated project card | `scene` on a project in the module's Markdown (see **Hero scenes and animated project cards** below) |
 | Images | `public/images/…` |
 
 A module with `status: draft` shows a "Coming soon" chip. Projects with `featured: true` appear on the
@@ -74,6 +76,35 @@ node scripts/import-jayus.mjs <jayus-post-id>      # e.g. ba625f7e88e (SpatialAr
 ```
 
 After changing Markdown plugins, clear Astro's content cache (`rm node_modules/.astro/data-store.json`).
+
+## Hero scenes and animated project cards
+
+The home hero is a carousel of three scenes: **Perception** (LLaVA-OneVision-2), **MVP Engine** and the
+**3D world** (the splat viewer below). `src/components/CodecLayer.astro` sits in the hero as a layer over the
+viewer, and owns the carousel, the labels and the layout.
+
+- **Order.** Each visit opens on a scene picked at random. The switcher under the hero jumps to any of them.
+- **Drawing.** Each scene is one `THREE.Points` draw call (three.js), with all motion computed in the vertex
+  shader. The stage classes share one shape: `init()`, `start()`, `stop()`, `setPlacement()`, and the events
+  `phase`, `tick`, `loop` and `layout`. The labels are HTML, placed from those events.
+- **Layouts.** `place()` in `CodecLayer.astro` measures the hero text and picks one of three: wide (picture
+  right of the headline), narrow (picture above the headline) and phone (fewer labels). Check all three after
+  changing a label.
+- **Fallbacks.** With `prefers-reduced-motion`, Save-Data or no WebGL 2, the hero shows only the 3D world.
+  While a particle scene is on stage the splat viewer is held and does not render.
+
+Project cards can play a small scene instead of a still image. Set `scene` on a project in the module's
+Markdown; the `image` stays as the poster and as the fallback.
+
+| `scene` | Used by | Draws | File |
+|---|---|---|---|
+| `tunnel` | LLaVA-OneVision-2 | a long video flown through as a tunnel of frames, folding into one token sequence | `src/scripts/tunnel-stage.js` |
+| `balance` | LLaVA-OneVision-1.5 | long-tailed data → concept-balanced → packed → three training stages | `src/scripts/balance-stage.js` |
+| `engine` | MVP Engine | the same stage as the hero's, sized for a card | `src/scripts/engine-stage.js` |
+
+`src/scripts/card-scenes.js` mounts them and draws the panels, notes and meters over the picture. A card loads
+its scene when it scrolls into view and plays only while on screen. To add one: write a stage class, add a
+function for it to `SCENES` in `card-scenes.js`, and add its name to the `scene` enum in `src/content.config.ts`.
 
 ## Live 3D Gaussian splatting
 

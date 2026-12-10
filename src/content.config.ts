@@ -15,6 +15,8 @@ const project = z.object({
   imageFit: z.enum(['cover', 'contain']).default('cover'),   // contain: figures / diagrams shown whole
   video: z.string().optional(),        // short muted loop (MP4, under /public), shown instead of the image
   poster: z.string().optional(),       // still for the video (loading, reduced motion)
+  // a live particle animation instead of the image (src/scripts/card-scenes.js); the image stays as its poster
+  scene: z.enum(['tunnel', 'balance', 'engine', 'codec']).optional(),
   mediaCaption: z.string().optional(), // one line under the media, e.g. what a comparison shows
   // a before/after slider: ONE video with the baseline stacked above ours (same frames); see CompareVideo.astro
   compare: z.object({ src: z.string(), poster: z.string().optional(), left: z.string(), right: z.string() }).optional(),

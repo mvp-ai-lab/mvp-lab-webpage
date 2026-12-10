@@ -17,6 +17,7 @@
     "rehype-katex": "^7.0.1",
     "rehype-raw": "^7.0.0",
     "remark-math": "^6.0.0",
+    "three": "^0.170.0",
     "unist-util-visit": "^5.2.0"
   },
   "engines": {

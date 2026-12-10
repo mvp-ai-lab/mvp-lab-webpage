@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import SplatStage from '../components/SplatStage.astro';
+import CodecLayer from '../components/CodecLayer.astro';
 import ModuleCard from '../components/ModuleCard.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import { getCollection } from 'astro:content';
@@ -13,10 +14,16 @@ const featured = modules.flatMap((m) => m.data.projects.filter((p) => p.featured
 const heroScene = scenes[0].id;
 ---
 <Base navTheme="stage">
-  <SplatStage scenes={[heroScene]} id="hero" eager>
+  <SplatStage scenes={[heroScene]} id="hero" eager modes={false}>
+    <CodecLayer slot="layers" />
+    <div slot="controls" class="scenes" role="group" aria-label="Hero scene" data-scene-picker hidden>
+      <button type="button" data-scene-go="codec" aria-pressed="true"><span class="bar"><i></i></span><span class="lbl mono">Perception</span></button>
+      <button type="button" data-scene-go="engine" aria-pressed="false"><span class="bar"><i></i></span><span class="lbl mono">MVP Engine</span></button>
+      <button type="button" data-scene-go="world" aria-pressed="false"><span class="bar"><i></i></span><span class="lbl mono">3D world</span></button>
+    </div>
     <div class="hero wrap on-stage">
       <p class="eyebrow"><span class="dot" style="background: var(--m-teal)"></span>{site.fullName} · London</p>
-      <h1>From <em>multimodal perception</em>,<br class="br-wide" /> to <em>virtual world modeling</em>,<br class="br-wide" /> to <em>physical interaction</em>.</h1>
+      <h1>From <em data-k="codec">multimodal perception</em>,<br class="br-wide" /> to <em data-k="world">virtual world modeling</em>,<br class="br-wide" /> to <em data-k="physical">physical interaction</em>.</h1>
       <p class="lede">{site.tagline}</p>
       <div class="cta">
         <a class="btn solid" href="/research/">Explore our research <span class="arr">→</span></a>
@@ -122,6 +129,20 @@ const heroScene = scenes[0].id;
   .hero .eyebrow { color: rgba(238,240,244,.8); text-shadow: 0 1px 12px rgba(0,0,0,.6); }
   .hero h1 { max-width: 22ch; font-size: clamp(40px, 5.6vw, 84px); text-wrap: balance; }
   .hero h1 :global(em) { filter: drop-shadow(0 2px 18px rgba(0,0,0,.35)); }
+  /* the hero carousel: the part of the headline that matches the scene on stage stays lit */
+  .hero h1 :global(em) { transition: opacity .8s ease, filter .8s ease; }
+  :global(#hero[data-scene='world']) .hero h1 :global(em:not([data-k='world'])),
+  :global(#hero[data-scene='engine']) .hero h1 :global(em:not([data-k='codec'])),
+  :global(#hero[data-scene='codec']) .hero h1 :global(em:not([data-k='codec'])) { opacity: .5; filter: grayscale(1) brightness(1.9); }
+  .scenes { display: inline-flex; gap: 10px; align-items: center; }
+  .scenes[hidden] { display: none; }
+  .scenes button { appearance: none; border: 0; background: none; padding: 6px 0; cursor: pointer; display: grid; gap: 7px; color: var(--stage-muted); text-align: left; }
+  .scenes .bar { display: block; width: 76px; height: 2px; border-radius: 2px; background: rgba(238,240,244,.22); overflow: hidden; }
+  .scenes .bar i { display: block; height: 100%; width: 100%; background: var(--stage-ink); transform: scaleX(0); transform-origin: left; }
+  .scenes button[aria-pressed='true'] .bar i { transform: scaleX(var(--p, 0)); }
+  .scenes .lbl { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+  .scenes button[aria-pressed='true'] .lbl, .scenes button:hover .lbl { color: var(--stage-ink); }
+  @media (max-width: 339px) { .scenes { display: none; } }
   .hero .lede { color: rgba(238,240,244,.86); margin: 26px 0 0; max-width: 44ch; }
   .cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 32px; }
   @media (max-width: 640px) { .hero h1 .br-wide { display: none; } .hero { bottom: 130px; } .hero .lede { font-size: 17px; } }

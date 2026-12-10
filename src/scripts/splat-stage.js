@@ -226,11 +226,18 @@ export class SplatStage extends EventTarget {
 
   setVisible(on) {
     if (on !== undefined && typeof on === 'boolean') this.inView = on;
-    const run = this.inView !== false && !document.hidden;
+    const run = this.inView !== false && !document.hidden && !this.held;
     if (!this.app || run === this.visible) return;
     this.visible = run;
     this.app.timeScale = run ? 1 : 0;
     this.app.autoRender = run;
+  }
+
+  /** stop rendering while another layer covers the stage (the hero carousel); releasing replays the reveal */
+  setHeld(on) {
+    this.held = on;
+    this.setVisible();
+    if (!on && this.scene && this.entity) this.startReveal();
   }
 
   /** scene: { id, url (lod-meta.json), up, fov, path, center, radius, start? } */

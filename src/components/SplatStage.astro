@@ -8,9 +8,10 @@ interface Props {
   height?: string;          // CSS height
   id?: string;
   label?: string;           // caption prefix
+  modes?: boolean;          // show the Tour / Explore switch (default true)
   eager?: boolean;          // start loading at once (above-the-fold hero) instead of when scrolled near
 }
-const { scenes: ids = [allScenes[0].id], picker = false, height = '100svh', id = 'stage', label = 'Live 3D Gaussian splatting', eager = false } = Astro.props;
+const { scenes: ids = [allScenes[0].id], picker = false, height = '100svh', id = 'stage', label = 'Live 3D Gaussian splatting', eager = false, modes = true } = Astro.props;
 const list = ids.map((i) => sceneById[i]).filter(Boolean);
 const first = list[0];
 ---
@@ -20,6 +21,7 @@ const first = list[0];
   <div class="viewport" data-viewport>
     <img class="poster" src={first.poster} alt={`${first.place}, ${first.city}`} data-poster fetchpriority="high" />
   </div>
+  <slot name="layers" />
   <div class="veil" aria-hidden="true"></div>
   <div class="overlay"><slot /></div>
 
@@ -41,10 +43,14 @@ const first = list[0];
           ))}
         </div>
       )}
-      <div class="modes" role="group" aria-label="Camera">
-        <button type="button" data-mode="tour" aria-pressed="true">Tour</button>
-        <button type="button" data-mode="explore" aria-pressed="false">Explore</button>
-      </div>
+      <slot name="controls" />
+      {/* the Tour / Explore switch; the home hero turns it off (modes={false}) while it runs as a carousel */}
+      {modes && (
+        <div class="modes" role="group" aria-label="Camera">
+          <button type="button" data-mode="tour" aria-pressed="true">Tour</button>
+          <button type="button" data-mode="explore" aria-pressed="false">Explore</button>
+        </div>
+      )}
     </div>
   </div>
   <p class="hint mono" data-hint>Drag to orbit · scroll or pinch to zoom · right-drag to pan</p>
@@ -88,11 +94,13 @@ const first = list[0];
         if (!stage) {
           starting ??= new SplatStage(viewport).init();
           stage = await starting;
+          (root as any).splat = stage;   // for layers that share the stage (the hero carousel)
           stage.addEventListener('ready', () => {
             root.dataset.readyAt = String(Math.round(performance.now()));
             root.classList.add('ready');
             delete root.dataset.loading;
             status.textContent = '';
+            root.dispatchEvent(new CustomEvent('stage-ready'));
           });
           stage.addEventListener('mode', (e: any) => {
             root.dataset.mode = e.detail.mode;
