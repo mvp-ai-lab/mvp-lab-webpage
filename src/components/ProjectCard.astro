@@ -102,10 +102,13 @@ const fit = p.imageFit === 'contain' && !logo;
 
 <style>
   .pcard { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
-  .pcard.wide { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  /* the picture is as wide as one column of the two-up grid below it (.grid.g2), so their edges line up */
+  .pcard.wide { display: grid; grid-template-columns: calc(50% - clamp(16px, 2vw, 28px) / 2) minmax(0, 1fr); }
   @media (max-width: 860px) { .pcard.wide { grid-template-columns: minmax(0, 1fr); } }
   .media { aspect-ratio: 16 / 10; background: var(--paper-2); overflow: hidden; }
   .wide .media { aspect-ratio: auto; min-height: 320px; }
+  /* beside the text the picture is a rounded panel of its own, like the cards under it */
+  @media (min-width: 861px) { .wide .media.scene { border-radius: var(--radius); } }
   .media img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
   .media.logo { display: grid; place-items: center; background: radial-gradient(120% 120% at 30% 20%, color-mix(in srgb, var(--accent) 12%, var(--card)), var(--paper-2)); }
   .media.logo img { width: 30%; max-width: 180px; height: auto; object-fit: contain; }
@@ -147,6 +150,8 @@ const fit = p.imageFit === 'contain' && !logo;
   .pcard:hover .media img { transform: scale(1.03); }
   .body { padding: 24px 26px 26px; display: flex; flex-direction: column; flex: 1; }
   .wide .body { padding: clamp(24px, 3.5vw, 44px); }
+  /* beside the picture, the text starts where the text of the right-hand card below starts: one grid gap, that card's border and its padding */
+  @media (min-width: 861px) { .wide .body { padding-left: calc(clamp(16px, 2vw, 28px) + 27px); } }
   .meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 14px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
   .mod { display: inline-flex; align-items: center; gap: 7px; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }

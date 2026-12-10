@@ -34,12 +34,15 @@
     <p class="answer mono"><span class="who">LLaVA-OneVision-2</span><span data-codec-typed></span><span class="caret"></span></p>
   </div>
 </div>
-<!-- the hero opens on this scene: mark the stage before first paint, so the 3D poster does not flash -->
+<!-- the hero opens on the 3D world or on the perception scene, at random (MVP Engine always follows perception).
+     For perception, mark the stage before first paint, so the 3D poster does not flash -->
 <script is:inline>
   (() => {
     const layer = document.currentScript.previousElementSibling;
     const root = layer && layer.closest('[data-splat-stage]');
-    if (root && matchMedia('(min-width: 340px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) root.dataset.scene = 'codec';
+    if (!root) return;
+    root.dataset.first = Math.random() < 0.5 ? 'world' : 'codec';
+    if (root.dataset.first === 'codec' && matchMedia('(min-width: 340px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) root.dataset.scene = 'codec';
   })();
 </script>
 
@@ -190,7 +193,7 @@
         });
         stage.addEventListener('tick', (e: any) => {
           const { t, loop } = e.detail;
-          if (layer.dataset.ephase === 'swap' && t > 8.3) { recipeEl.textContent = 'recipes/ · vision + text'; recText.textContent = 'vision + text'; }
+          if (layer.dataset.ephase === 'swap' && t > 7.0) { recipeEl.textContent = 'recipes/ · vision + text'; recText.textContent = 'vision + text'; }
           if (scene === 'engine') setProgress(t / loop);
         });
         // hand over to the 3D world once it has its first picture; until then, back to the start
@@ -233,12 +236,21 @@
     if (root.classList.contains('ready')) hold();
     else root.addEventListener('stage-ready', hold, { once: true });
 
-    // open on the perception scene
-    show('codec').then(() => { if (scene !== 'codec') { delete root.dataset.scene; mark(); } });
+    if (root.dataset.first === 'world') {
+      // open on the 3D world: its turn is counted from when it has its first picture, and the perception scene
+      // loads meanwhile. If the world never arrives, perception takes over
+      mark(); worldSince = performance.now();
+      load('codec');
+      setTimeout(() => { if (scene === 'world' && !root.classList.contains('ready')) show('codec'); }, 10000);
+    } else {
+      // open on the perception scene
+      show('codec').then(() => { if (scene !== 'codec') { delete root.dataset.scene; mark(); } });
+    }
 
     const tick = () => {
       requestAnimationFrame(tick);
       if (scene !== 'world' || document.hidden) { if (document.hidden) worldSince = performance.now(); return; }
+      if (!root.classList.contains('ready')) { worldSince = performance.now(); return; }   // still loading: its turn has not started
       // someone exploring the 3D world keeps it
       if (root.dataset.mode === 'explore' || (root as any).splat?.dragging) { worldSince = performance.now(); setProgress(0); return; }
       const p = (performance.now() - worldSince) / WORLD_MS;
@@ -269,7 +281,7 @@
   .labels p { margin: 0; }
   .side { position: absolute; right: max(5vw, 28px); top: calc(var(--nav-h, 64px) + 34px); display: grid; gap: 12px; justify-items: end; text-align: right; opacity: 0; transform: translateY(8px); transition: opacity .7s, transform .7s; text-shadow: 0 1px 14px rgba(7,8,11,.9); padding: 18px 22px 20px 34px; margin: -18px -22px 0 0; border-radius: 18px; background: radial-gradient(120% 120% at 70% 40%, rgba(7,8,11,.78) 0%, rgba(7,8,11,.55) 55%, rgba(7,8,11,0) 100%); }
   .count { display: flex; align-items: flex-end; gap: 12px; }
-  .num { font-family: var(--f-display); font-weight: 520; font-size: clamp(56px, 6vw, 96px); line-height: .82; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; background: var(--em-stage); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .num { font-family: var(--f-display); font-weight: 520; font-size: clamp(56px, 6vw, 96px); line-height: .82; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; padding-right: .07em; background: var(--em-stage); -webkit-background-clip: text; background-clip: text; color: transparent; }   /* the padding gives back what the tight tracking takes after the last digit */
   .unit { font-size: 11px; line-height: 1.35; letter-spacing: .08em; text-transform: uppercase; color: rgba(238,240,244,.8); text-align: left; padding-bottom: 4px; }
   .claim { font-family: var(--f-display); font-size: clamp(17px, 1.5vw, 22px); letter-spacing: -0.02em; color: rgba(238,240,244,.9); }
   .claim em { font-style: normal; background: var(--em-stage); -webkit-background-clip: text; background-clip: text; color: transparent; }

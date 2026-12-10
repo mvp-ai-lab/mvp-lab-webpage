@@ -149,8 +149,8 @@ const SCENES = {
     const recText = rec.querySelector('[data-rec]');
     stage.addEventListener('tick', (e) => {
       const t = e.detail.t;
-      rec.classList.toggle('on', t > 5.2 && t < 15.4);
-      const now = t > 8.3 ? 'vision + text' : 'text';
+      rec.classList.toggle('on', t > 5.2 && t < 13.6);
+      const now = t > 7.0 ? 'vision + text' : 'text';
       if (recText.textContent !== now) recText.textContent = now;
     });
     stage.addEventListener('layout', (e) => tags(e.detail.kits.map((k) => ({ label: k.label, x: k.x, y: k.y, above: k.above, left: k.align === 'left', hl: k.late }))));

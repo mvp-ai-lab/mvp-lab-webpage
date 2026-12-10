@@ -30,11 +30,11 @@ export const PHASES = [
   { name: 'core', at: 0 },
   { name: 'kits', at: 2.4 },
   { name: 'recipe', at: 4.4 },
-  { name: 'swap', at: 7.2 },
-  { name: 'train', at: 9.8 },
-  { name: 'disperse', at: 15.6 }      // the finished curve holds for 2 s first,
+  { name: 'swap', at: 6.2 },
+  { name: 'train', at: 8.0 },
+  { name: 'disperse', at: 13.8 }      // the finished curve holds for 2 s first,
 ];
-export const LOOP = 17;
+export const LOOP = 15.2;
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const ramp = (t, a, b) => clamp01((t - a) / (b - a));
@@ -370,7 +370,7 @@ export class EngineStage extends EventTarget {
     u.uSpin.value = this.spin;
     u.uForm.value = ramp(t, 0.2, at.kits);
     u.uKits.value = ramp(t, at.kits, at.recipe - 0.3);
-    u.uRecipe.value = ramp(t, at.recipe, at.recipe + 2.2);
+    u.uRecipe.value = ramp(t, at.recipe, at.recipe + 1.5);
     u.uSwap.value = ramp(t, at.swap + 0.3, at.train - 0.5);
     u.uTrain.value = ramp(t, at.train + 0.3, at.train + 3.2);
     u.uDisperse.value = ramp(t, at.disperse, LOOP);
