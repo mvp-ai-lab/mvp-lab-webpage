@@ -42,7 +42,7 @@ export const director = {
 export const people = [
   {
     name: 'Changrui Chen', module: 'multimodal', photo: '/images/people/changrui-chen.webp',
-    title: 'Research Scientist, leads Multimodal Perception research',
+    title: 'Team Leader of Multimodal AI research',
     focus: 'Multimodal language models, post-training, semi-supervised learning',
     links: [{ label: 'Homepage', href: 'https://www.geoch.top/' }],
   },
@@ -65,7 +65,7 @@ export const people = [
   },
   {
     name: 'Yu Chen', module: 'spatial', photo: '/images/people/yu-chen.webp',
-    title: 'Research Scientist, leads spatial intelligence research',
+    title: 'Team Leader of Spatial Intelligence research',
     focus: '3D coding LLMs, 3D/4D foundation models, geometric reconstruction',
     links: [{ label: 'Homepage', href: 'https://aibluefisher.github.io/' }],
   },
@@ -88,7 +88,7 @@ export const people = [
     name: 'Fei Ni', module: 'physical', photo: '/images/people/fei-ni.webp',
     title: 'Postdoctoral Research Associate, Imperial College London',
     focus: 'Reinforcement learning, embodied AI (MSCA Fellowship)',
-    links: [{ label: 'Homepage', href: 'https://fei-ni.github.io/' }, { label: 'Scholar', href: 'https://scholar.google.com/citations?user=qCXW6sYAAAAJ&hl=zh-CN' }],
+    links: [{ label: 'Homepage', href: 'https://fei-ni.github.io/' }],
   },
   {
     name: 'Zerui Chen', module: 'physical', photo: '/images/people/zerui-chen.webp',
@@ -108,7 +108,7 @@ export const people = [
 export const TEAM_GROUPS = [
   { module: 'multimodal', verb: 'Perceive', label: 'Multimodal AI' },
   { module: 'generative', verb: 'Generate', label: 'Generative AI' },
-  { module: 'spatial', verb: 'Simulate', label: 'Spatial AI / World Models' },
+  { module: 'spatial', verb: 'Simulate', label: 'Spatial AI' },
   { module: 'physical', verb: 'Act', label: 'Physical AI' },
 ];
 

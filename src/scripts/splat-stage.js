@@ -5,7 +5,8 @@
 // Two camera modes, both in the capture's own world frame (metres, z up):
 //   tour     glides along the rig's smoothed capture trajectory (path.json); dragging looks around and eases back
 //   explore  orbit / pan / zoom about a point ahead of the camera (only this mode takes the wheel, so the page
-//            still scrolls normally over the hero)
+//            still scrolls normally over the hero); W/A/S/D or the arrow keys fly forwards / sideways, Q/E down / up,
+//            Shift 3x faster (the orbit point moves with the camera)
 // Rendering pauses while the canvas is off screen or the tab is hidden; prefers-reduced-motion stops the glide.
 
 import * as pc from 'playcanvas';
@@ -112,6 +113,7 @@ const QUALITY = {
 const TOUR_SPEED = 0.32;      // metres per second along the path
 const TOUR_NEAR = 0.5;        // metres: the tour culls splats closer than this (floaters along the walked path)
 const EXPLORE_NEAR = 0.05;
+const FLY_SPEED = 1.5;         // m/s for W/A/S/D in explore mode (Shift: 3x)
 const LOOK_AHEAD = 3.0;       // metres: the tour looks at a point this far along its gaze
 
 const v3 = (a) => new pc.Vec3(a[0], a[1], a[2]);
@@ -158,6 +160,7 @@ export class SplatStage extends EventTarget {
     // explore state
     this.orbit = { target: new pc.Vec3(), yaw: 0, pitch: 0, dist: 3, tYaw: 0, tPitch: 0, tDist: 3 };
     this.pointers = new Map();
+    this.keys = new Set();      // movement keys held down (explore)
   }
 
   async init() {
@@ -212,6 +215,7 @@ export class SplatStage extends EventTarget {
     this.onVis = () => this.setVisible(!document.hidden && this.inView !== false);
     document.addEventListener('visibilitychange', this.onVis);
     this.bindInput();
+    this.bindKeys();
     app.start();
     return this;
   }
@@ -381,6 +385,7 @@ export class SplatStage extends EventTarget {
       const pitch = Math.asin(clamp(h / dist, -1, 1));
       Object.assign(this.orbit, { yaw, pitch, dist, tYaw: yaw, tPitch: pitch, tDist: dist });
     }
+    if (mode !== 'explore') this.keys.clear();
     if (mode === 'tour' && this.mode === 'explore' && this.path) {
       // resume the tour at the path point nearest the camera
       const pos = this.camera.getPosition();
@@ -441,6 +446,7 @@ export class SplatStage extends EventTarget {
 
   updateOrbit(dt) {
     const o = this.orbit;
+    this.fly(dt);
     const k = 1 - Math.exp(-10 * dt);
     o.yaw = lerp(o.yaw, o.tYaw, k);
     o.pitch = lerp(o.pitch, o.tPitch, k);
@@ -453,6 +459,24 @@ export class SplatStage extends EventTarget {
     const pos = o.target.clone().add(dir.mulScalar(o.dist));
     this.camera.setPosition(pos);
     this.camera.lookAt(o.target, this.up);
+  }
+
+  /** W/A/S/D (arrows) move along the view direction and sideways, Q/E down and up; the orbit point moves along */
+  fly(dt) {
+    if (!this.keys.size) return;
+    const K = this.keys, has = (...c) => c.some((k) => K.has(k));
+    const fwd = this.camera.forward.clone();
+    const { right } = this.basis(fwd);
+    const v = new pc.Vec3();
+    if (has('KeyW', 'ArrowUp')) v.add(fwd);
+    if (has('KeyS', 'ArrowDown')) v.sub(fwd);
+    if (has('KeyD', 'ArrowRight')) v.add(right);
+    if (has('KeyA', 'ArrowLeft')) v.sub(right);
+    if (has('KeyE')) v.add(this.up);
+    if (has('KeyQ')) v.sub(this.up);
+    if (v.lengthSq() < 1e-6) return;
+    const speed = FLY_SPEED * (this.flyFast ? 3 : 1);
+    this.orbit.target.add(v.normalize().mulScalar(speed * dt));
   }
 
   // ---- input -------------------------------------------------------------------------------------------------
@@ -505,12 +529,31 @@ export class SplatStage extends EventTarget {
     }, { passive: false });
   }
 
+  bindKeys() {
+    const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+    this.onKeyDown = (e) => {
+      if (this.mode !== 'explore' || !this.visible || !MOVE.has(e.code) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      e.preventDefault();          // the arrows would scroll the page
+      this.keys.add(e.code);
+      this.flyFast = e.shiftKey;
+    };
+    this.onKeyUp = (e) => { this.keys.delete(e.code); this.flyFast = e.shiftKey; };
+    this.onBlur = () => this.keys.clear();
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onBlur);
+  }
+
   setExploreTouch(on) { this.container.style.touchAction = on ? 'none' : 'pan-y'; }
 
   destroy() {
     this.ro?.disconnect();
     this.io?.disconnect();
     document.removeEventListener('visibilitychange', this.onVis);
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onBlur);
     this.app?.destroy();
     this.canvas?.remove();
     this.app = null;

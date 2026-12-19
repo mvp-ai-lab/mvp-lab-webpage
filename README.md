@@ -130,32 +130,42 @@ function for it to `SCENES` in `card-scenes.js`, and add its name to the `scene`
 
 The asset pipeline lives outside this repo, in `~/Projects/mvp-lab-assets` (scripts kept separate from downloaded data):
 
+Each scene in the dataset ships a ready Streamed SOG build (`<Scene>/gggs/sog_lod/`, three levels of detail)
+and its reconstruction quality (`<Scene>/gggs/metrics.json`: PSNR, SSIM and LPIPS for every frame). Pick scenes
+with high PSNR and low LPIPS; the six on the site score PSNR 26–28 and LPIPS 0.12–0.32.
+
 ```bash
 cd ~/Projects/mvp-lab-assets
-# 1. download only the splat and the small COLMAP rig files (the dataset is gated: `hf auth login`)
-hf download Bluefish2333/Self-Collection --repo-type dataset --include "<Scene>/gggs/final_splat.ply" --local-dir raw
-hf download Bluefish2333/Self-Collection --repo-type dataset --include "<Scene>/colmap/sparse/0/*.bin" --include "<Scene>/colmap/sparse/0/rig_config.json" --local-dir colmap
+# 1. download the SOG build and the small COLMAP rig files (the dataset is gated: `hf auth login`)
+hf download Bluefish2333/Self-Collection --repo-type dataset --local-dir sog \
+  --include "<Scene>/gggs/sog_lod/*" --include "<Scene>/gggs/metrics.json" \
+  --include "<Scene>/colmap/sparse/0/cameras.bin" --include "<Scene>/colmap/sparse/0/frames.bin"
 # 2. camera path from the capture trajectory (walking direction, levelled, smoothed)
-python3 -I scripts/prep_path.py colmap/<Scene>/colmap/sparse/0 paths/<Scene>.json
-# 3. Streamed SOG (LOD 0 + 35 % + 12 %), the same recipe as Agent3D, cropped to the tour range + 45 m and
-#    with fewer SH bands (SH=0 for the home hero: fastest first picture; SH=1 for the gallery)
-CROP=$(python3 -I scripts/crop_box.py paths/<Scene>.json <t0> <t1> 45) SH=1 \
-  scripts/build_scene.sh raw/<Scene>/gggs/final_splat.ply web/<id>
-echo "<Scene> <id>" >> scripts/scenes.txt && scripts/copy_paths.sh
-cp -R web/<id> ~/Projects/mvp-lab-site/public/splats/   # the converted scene goes into this repo
+python3 -I scripts/prep_path.py sog/<Scene>/colmap/sparse/0 paths/<Scene>.json
+#    (a capture that circles an object: --focus=x,y,z --min-dist=3 keeps the camera on the loop, facing the
+#    object; St Pancras uses --focus=5.7,-1.5,-0.1 --min-dist=3)
+# 3. copy both into this repo
+mkdir -p ~/Projects/mvp-lab-site/public/splats/<id>
+cp -R sog/<Scene>/gggs/sog_lod/. ~/Projects/mvp-lab-site/public/splats/<id>/
+cp paths/<Scene>.json ~/Projects/mvp-lab-site/public/splats/<id>/path.json
 # 4. with `npm run dev` running: pick a clean range and a poster frame
 node scripts/contact.mjs /tmp/sheets <id> 0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9
-scripts/posters.sh <id>:<t>          # or <id>:<asset-folder>:<t> when the scene uses `asset`
+mkdir -p web/<id> && scripts/posters.sh <id>:<t> && cp web/<id>/poster.webp ~/Projects/mvp-lab-site/public/splats/<id>/
 ```
 
-Note: splat-transform loads a PLY rotated 180° about z, so `crop_box.py` emits the box with x and y negated.
+Outdoor scenes were trained with the sky masked out, so the sky renders as dark smears: keep their tour `range`
+to stretches where the camera looks at buildings and ground. Fast-moving people leave ghosts; avoid those
+stretches too. To build a SOG yourself from `gggs/final_splat.ply` (e.g. cropped or with fewer SH bands for a
+lighter download), use `scripts/build_scene.sh` (`CROP=$(python3 -I scripts/crop_box.py paths/<Scene>.json <t0>
+<t1> 45) SH=1 scripts/build_scene.sh raw/<Scene>/gggs/final_splat.ply web/<id>`); splat-transform loads a PLY
+rotated 180° about z, so `crop_box.py` emits the box with x and y negated.
 
 Then add `{ id, place, city, range, start }` (plus `asset` if the folder name differs) to `src/data/scenes.js`. The internal page
 `/tools/frame/?scene=<id>&t=<0..1>` shows a frame with no chrome.
 
 ### Where the splats live
 
-The converted scenes are committed in `public/splats/<id>/` (about 145 MB, 221 files, none over 2 MB) and are
+The converted scenes are committed in `public/splats/<id>/` (about 540 MB, 490 files, none over 3 MB) and are
 served with the rest of the site. Anything there is publicly downloadable once deployed. To serve them from a
 CDN instead (Cloudflare R2, S3, or a public Hugging Face dataset), upload the folder, allow CORS for the site's
 origin, and build with `PUBLIC_SPLAT_BASE=https://<cdn>/splats` (see `src/data/scenes.js`).

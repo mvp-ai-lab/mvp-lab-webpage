@@ -9,11 +9,12 @@ export const SPLAT_BASE = (import.meta.env.PUBLIC_SPLAT_BASE || '/splats').repla
 // (fractions of the path), start is where it opens. asset: the converted folder (default: id), e.g. a cropped,
 // SH-free build for fast first load (CROP=… SH=0 scripts/build_scene.sh).
 export const scenes = [
-  { id: 'natural-history-museum', asset: 'natural-history-museum-hero', place: 'Natural History Museum', city: 'London', range: [0.86, 0.99], start: 0.87 },
-  { id: 'st-giles-cathedral', place: "St Giles' Cathedral", city: 'Edinburgh', range: [0.26, 0.4], start: 0.28 },
-  { id: 'york-minster', place: 'York Minster', city: 'York', range: [0.64, 0.86], start: 0.66 },
-  { id: 'natural-history-museum-2', place: 'Natural History Museum, mineral gallery', city: 'London', range: [0.14, 0.56], start: 0.2 },
-  { id: 'national-scotland-museum-5', place: 'National Museum of Scotland', city: 'Edinburgh', range: [0.18, 0.25], start: 0.2 },
+  { id: 'st-pancras-statue', place: 'St Pancras International', city: 'London', range: [0.02, 0.99], start: 0.6 },
+  { id: 'edinburgh-castle', place: 'Edinburgh Castle', city: 'Edinburgh', range: [0.3, 0.41], start: 0.33 },
+  { id: 'york-minster-chapter-house', place: 'York Minster, Chapter House', city: 'York', range: [0.8, 0.99], start: 0.88 },
+  { id: 'kings-cross-isle-of-flowers', place: "King's Cross, Isle of Flowers", city: 'London', range: [0.03, 0.97], start: 0.5 },
+  { id: 'national-scotland-museum-2', place: 'National Museum of Scotland', city: 'Edinburgh', range: [0.79, 0.87], start: 0.82 },
+  { id: 'greenwich-park', place: 'Greenwich Park', city: 'London', range: [0.9, 0.99], start: 0.92 },
 ].map((s) => ({
   ...s,
   title: s.place,
